@@ -1,0 +1,45 @@
+# Dependencies and build output
+node_modules/
+.pnpm-store/
+/dist/
+/.ssg/
+/src/generated/
+.vite/
+.vite-temp/
+*.tsbuildinfo
+*.local
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
+.npmrc.local
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Logs, test output and tooling
+*.log
+logs/
+coverage/
+.cache/
+playwright-report/
+test-results/
+browser-screenshots/
+*.tmp
+*.bak
+
+# IDEs and operating systems
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
