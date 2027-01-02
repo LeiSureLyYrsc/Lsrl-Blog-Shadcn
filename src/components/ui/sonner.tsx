@@ -1,13 +1,16 @@
-import { useTheme } from "next-themes"
+import { useStore } from "@nanostores/react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon } from "lucide-react"
+import { useHydrated } from "@/hooks/use-hydrated"
+import { $theme } from "@/stores/app"
 
 const Toaster = ({ closeButton = true, ...props }: ToasterProps) => {
-  const { theme = "system" } = useTheme()
+  const hydrated = useHydrated()
+  const theme = useStore($theme)
 
   return (
     <Sonner
-      theme={theme as ToasterProps["theme"]}
+      theme={(hydrated ? theme : "system") as ToasterProps["theme"]}
       closeButton={closeButton}
       className="toaster group"
       icons={{
