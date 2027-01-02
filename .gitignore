@@ -3,7 +3,9 @@ node_modules/
 .pnpm-store/
 /dist/
 /.ssg/
+/.astro/
 /src/generated/
+/shadcn-ui-template/
 .vite/
 .vite-temp/
 *.tsbuildinfo

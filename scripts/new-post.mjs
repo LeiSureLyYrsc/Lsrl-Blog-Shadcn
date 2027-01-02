@@ -1,12 +1,41 @@
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { slug as slugify } from 'github-slugger'
-import { stringify } from 'yaml'
-import { hasPageSlug } from './content.mjs'
+import { parse, stringify } from 'yaml'
 
-const posts = fileURLToPath(new URL('../src/content/posts/', import.meta.url))
+const postsDir = fileURLToPath(new URL('../src/content/posts/', import.meta.url))
+const specPages = ['about', 'contact', 'friends', 'donate']
+
+function readFrontmatterSlug(filePath) {
+  const source = readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n')
+  const header = /^---[ \t]*\n([\s\S]*?)^---[ \t]*(?:\n|$)/m.exec(source)
+  if (header?.index !== 0) return null
+  const data = parse(header[1]) ?? {}
+  return typeof data?.slug === 'string' && data.slug.trim() ? data.slug.trim() : null
+}
+
+function normalizeSlug(raw) {
+  return raw
+    .replace(/\.md$/i, '')
+    .replace(/\/index$/i, '')
+    .split('/')
+    .map((part) => slugify(part.trim()))
+    .join('/')
+}
+
+function hasPageSlug(targetSlug) {
+  if (specPages.includes(targetSlug)) return true
+  const entries = readdirSync(postsDir, { recursive: true, withFileTypes: true })
+  return entries.some((entry) => {
+    if (!entry.isFile() || !/\.md$/i.test(entry.name)) return false
+    const full = path.join(entry.parentPath, entry.name)
+    const rel = path.relative(postsDir, full).split(path.sep).join('/')
+    const explicit = readFrontmatterSlug(full)
+    return normalizeSlug(explicit ?? rel) === targetSlug
+  })
+}
 
 function main() {
   const { values, positionals } = parseArgs({
@@ -19,7 +48,7 @@ function main() {
     },
   })
   if (values.help) {
-    console.log('用法：pnpm new-post ["文章标题"] [--slug linux/my-post] [--category Linux] [--tags "Linux,KDE"]')
+    console.log('用法：bun run new-post ["文章标题"] [--slug linux/my-post] [--category Linux] [--tags "Linux,KDE"]')
     console.log('不传参数时创建示例草稿。草稿默认不进入站点构建。')
     return
   }
@@ -30,29 +59,57 @@ function main() {
   const slug = values.slug ?? (positionals.length ? slugify(title) : `example-${published}`)
   const parts = slug.split('/')
   for (const part of parts) {
-    if (!/^[\p{L}\p{N}_-]+$/u.test(part) || slugify(part) !== part ||
-        /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(part)) {
+    if (
+      !/^[\p{L}\p{N}_-]+$/u.test(part) ||
+      slugify(part) !== part ||
+      /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i.test(part)
+    ) {
       throw new Error('请用 --slug 指定有效路径，如 linux/my-post。允许小写字母、中文、数字、短横线和下划线。')
     }
   }
   if (hasPageSlug(slug)) throw new Error('路径已存在或被占用，请换一个 --slug。')
 
-  const tags = [...new Set((values.tags ?? '').split(/[,，]/).map(tag => tag.trim()).filter(Boolean))]
+  const tags = [...new Set((values.tags ?? '').split(/[,，]/).map((tag) => tag.trim()).filter(Boolean))]
   const header = stringify({
-    title, published, description: '', image: '', category: values.category?.trim() || '博客',
-    tags, slug, draft: true, lang: 'zh_CN',
+    title,
+    published,
+    description: '',
+    image: '',
+    category: values.category?.trim() || '博客',
+    tags,
+    slug,
+    draft: true,
+    lang: 'zh_CN',
   })
   const markdown = [
-    '---', header.trimEnd(), '---', '',
-    '在这里概括你遇到的问题和解决方法。未填写 description 时，这一段会成为文章摘要。', '',
-    '## 问题背景', '', '说明使用的环境和预期结果。', '',
-    '## 操作步骤', '', '按顺序记录可以复现的操作，例如：', '',
-    '```bash', 'node --version', '```', '',
-    '> [!TIP]', '> 替换上述示例，并在发布前检查命令和截图中是否有敏感信息。', '',
-    '## 验证结果', '', '写下实际结果和需要注意的限制。', '',
+    '---',
+    header.trimEnd(),
+    '---',
+    '',
+    '在这里概括你遇到的问题和解决方法。未填写 description 时，这一段会成为文章摘要。',
+    '',
+    '## 问题背景',
+    '',
+    '说明使用的环境和预期结果。',
+    '',
+    '## 操作步骤',
+    '',
+    '按顺序记录可以复现的操作，例如：',
+    '',
+    '```bash',
+    'bun --version',
+    '```',
+    '',
+    '> [!TIP]',
+    '> 替换上述示例，并在发布前检查命令和截图中是否有敏感信息。',
+    '',
+    '## 验证结果',
+    '',
+    '写下实际结果和需要注意的限制。',
+    '',
   ].join('\n')
 
-  const root = realpathSync(posts)
+  const root = realpathSync(postsDir)
   let directory = root
   for (const segment of parts.slice(0, -1)) {
     const next = path.join(directory, segment)
@@ -64,7 +121,7 @@ function main() {
   writeFileSync(file, markdown, { encoding: 'utf8', flag: 'wx' })
   console.log(`已创建：${path.relative(process.cwd(), file)}`)
   console.log(`发布路径：/posts/${slug}/`)
-  console.log('写好后将 draft 改为 false，再运行 pnpm dev 预览。')
+  console.log('写好后将 draft 改为 false，再运行 bun run dev 预览。')
 }
 
 try {

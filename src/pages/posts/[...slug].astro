@@ -1,0 +1,249 @@
+---
+import { render } from 'astro:content'
+import {
+  ArrowLeftIcon,
+  ArrowRightIcon,
+  ArrowUpIcon,
+  CalendarDaysIcon,
+  ChevronRightIcon,
+  Clock3Icon,
+  FolderIcon,
+  ListTreeIcon,
+} from 'lucide-react'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import { APP_CONFIG as site } from '@/config'
+import { archiveUrl, articleSchema, postUrl } from '@/lib/blog-urls'
+import { getPublishedEntries } from '@/lib/posts'
+import { cn } from '@/lib/utils'
+
+export async function getStaticPaths() {
+  const entries = await getPublishedEntries()
+  return entries.map((item, index) => ({
+    params: { slug: item.post.slug },
+    props: {
+      entry: item.entry,
+      post: item.post,
+      older: entries[index + 1]?.post ?? null,
+      newer: entries[index - 1]?.post ?? null,
+    },
+  }))
+}
+
+const { entry, post, older, newer } = Astro.props
+const { Content, headings } = await render(entry)
+const toc = headings.filter((h) => h.depth === 2 || h.depth === 3)
+---
+
+<BaseLayout
+  title={`${post.title} - ${site.name}`}
+  description={post.description || site.bio}
+  canonicalPath={postUrl(post)}
+  image={post.image || site.avatar}
+  type="article"
+  jsonLd={articleSchema(post)}
+>
+  <article
+    lang="zh-CN"
+    class="relative mx-auto flex max-w-[min(100%,46rem)] flex-col gap-6 xl:max-w-[min(46rem,100%-26rem)]"
+  >
+    <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
+      <a href="/" class="shrink-0 transition-colors hover:text-foreground" data-i18n="home">首页</a>
+      <ChevronRightIcon className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
+      <a
+        href={archiveUrl('category', post.category)}
+        class="truncate transition-colors hover:text-foreground"
+      >
+        {post.category || '未分类'}
+      </a>
+    </nav>
+
+    <header class="flex flex-col gap-4">
+      <h1 class="text-[clamp(1.75rem,1.4rem+0.9vw,2.25rem)] leading-snug font-semibold tracking-tight text-pretty">
+        {post.title}
+      </h1>
+
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted-foreground tabular-nums">
+        <span class="inline-flex items-center gap-1.5">
+          <CalendarDaysIcon className="size-4" aria-hidden="true" />
+          <time datetime={post.published}>{post.published}</time>
+        </span>
+        <a
+          href={archiveUrl('category', post.category)}
+          class="inline-flex h-5 items-center gap-1 rounded-4xl bg-secondary px-2 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
+        >
+          <FolderIcon className="size-3" aria-hidden="true" />
+          <span>{post.category || '未分类'}</span>
+        </a>
+        <span class="inline-flex items-center gap-1.5">
+          <Clock3Icon className="size-4" aria-hidden="true" />
+          <span data-i18n="minutes" data-i18n-vars={JSON.stringify({ count: post.minutes })}>
+            {post.minutes} 分钟
+          </span>
+        </span>
+        <span data-i18n="words" data-i18n-vars={JSON.stringify({ count: post.words })}>
+          {post.words} 字
+        </span>
+        {post.updated && (
+          <span>
+            <span data-i18n="updated">更新于</span> {post.updated}
+          </span>
+        )}
+      </div>
+
+      {post.tags.length > 0 && (
+        <div class="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
+          {post.tags.map((tag) => (
+            <a
+              href={archiveUrl('tag', tag)}
+              class="transition-colors hover:text-foreground hover:underline underline-offset-4"
+            >
+              #{tag}
+            </a>
+          ))}
+        </div>
+      )}
+
+      {post.image && (
+        <img
+          src={post.image}
+          alt={post.title}
+          loading="eager"
+          decoding="async"
+          class="w-full rounded-xl border object-cover"
+        />
+      )}
+    </header>
+
+    <hr class="border-t border-border" />
+
+    {toc.length > 0 && (
+      <>
+        <aside class="absolute top-0 left-full hidden h-full w-56 pl-9 xl:block">
+          <div class="sticky top-20 flex flex-col gap-2.5">
+            <div class="flex items-center gap-1.5 text-sm font-semibold">
+              <ListTreeIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+              <span data-i18n="toc">本文目录</span>
+            </div>
+            <nav
+              data-toc-nav
+              aria-label="本文目录"
+              data-i18n-aria="toc"
+              class="flex max-h-[70vh] flex-col overflow-y-auto border-l text-[0.8125rem]"
+            >
+              {toc.map((item) => (
+                <a
+                  href={`#${item.slug}`}
+                  class={cn(
+                    'app-toc-link rounded-r-md py-1.5 pr-2.5 text-muted-foreground hover:text-foreground',
+                    item.depth > 2 ? 'pl-6' : 'pl-3',
+                  )}
+                >
+                  {item.text}
+                </a>
+              ))}
+            </nav>
+          </div>
+        </aside>
+
+        <details class="group/toc rounded-xl border bg-card/55 px-4 py-3 xl:hidden">
+          <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-medium select-none">
+            <ListTreeIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span data-i18n="toc">本文目录</span>
+            <ChevronRightIcon
+              className="ml-auto size-4 text-muted-foreground transition-transform duration-200 group-open/toc:rotate-90"
+              aria-hidden="true"
+            />
+          </summary>
+          <nav
+            data-toc-nav
+            aria-label="本文目录"
+            data-i18n-aria="toc"
+            class="mt-2.5 flex max-h-64 flex-col overflow-y-auto border-l text-sm"
+          >
+            {toc.map((item) => (
+              <a
+                href={`#${item.slug}`}
+                class={cn(
+                  'app-toc-link rounded-r-md py-1.5 pr-2.5 text-muted-foreground hover:text-foreground',
+                  item.depth > 2 ? 'pl-6' : 'pl-3',
+                )}
+              >
+                {item.text}
+              </a>
+            ))}
+          </nav>
+        </details>
+      </>
+    )}
+
+    <div class="app-prose">
+      <Content />
+    </div>
+
+    <hr class="mt-2 border-t border-border" />
+
+    <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card/55 px-4 py-3 text-sm text-muted-foreground">
+      <a href="/about/" class="flex items-center gap-2 font-medium text-foreground hover:underline underline-offset-4">
+        <img src={site.avatar} alt="" class="size-6 rounded-md border object-cover" />
+        <span>© {site.author}</span>
+      </a>
+      <a
+        href={site.licenseUrl}
+        rel="license"
+        target="_blank"
+        class="underline underline-offset-4 transition-colors hover:text-foreground"
+      >
+        {site.license}
+      </a>
+    </div>
+
+    {(older || newer) && (
+      <nav aria-label="Adjacent posts" class="grid gap-3 sm:grid-cols-2">
+        {older && (
+          <a
+            href={postUrl(older)}
+            class="app-interactive-card group flex flex-col gap-1.5 rounded-xl border bg-card p-4"
+          >
+            <span class="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <ArrowLeftIcon className="size-3.5 transition-transform group-hover:-translate-x-0.5" aria-hidden="true" />
+              <span data-i18n="prev">上一篇</span>
+            </span>
+            <span class="line-clamp-2 text-sm font-medium group-hover:underline underline-offset-4">
+              {older.title}
+            </span>
+          </a>
+        )}
+        {newer && (
+          <a
+            href={postUrl(newer)}
+            class={cn(
+              'app-interactive-card group flex flex-col gap-1.5 rounded-xl border bg-card p-4 sm:text-right',
+              !older && 'sm:col-start-2',
+            )}
+          >
+            <span class="flex items-center gap-1.5 text-xs text-muted-foreground sm:justify-end">
+              <span data-i18n="next">下一篇</span>
+              <ArrowRightIcon className="size-3.5 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+            </span>
+            <span class="line-clamp-2 text-sm font-medium group-hover:underline underline-offset-4">
+              {newer.title}
+            </span>
+          </a>
+        )}
+      </nav>
+    )}
+  </article>
+
+  <button
+    type="button"
+    data-back-to-top
+    data-visible="false"
+    aria-label="返回顶部"
+    data-i18n-aria="backToTop"
+    title="返回顶部"
+    data-i18n-title="backToTop"
+    class="app-back-to-top fixed right-5 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-20 inline-flex size-10 items-center justify-center rounded-full border bg-background/90 text-foreground shadow-sm backdrop-blur-md hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring md:right-8 md:bottom-8"
+  >
+    <ArrowUpIcon className="size-4" aria-hidden="true" />
+  </button>
+</BaseLayout>

@@ -1,0 +1,195 @@
+---
+import { ClientRouter } from 'astro:transitions'
+import { APP_CONFIG as site } from '@/config'
+import { getBlogStats, getPublishedPosts, getTaxonomies } from '@/lib/posts'
+import { SiteHeader } from '@/components/layout/SiteHeader'
+import { BlogSidebar } from '@/components/layout/BlogSidebar'
+import { MobileBottomNav } from '@/components/layout/MobileBottomNav'
+import { TopLoadingBar } from '@/components/layout/TopLoadingBar'
+import { ToasterViewport } from '@/components/layout/ToasterViewport'
+import '@/index.css'
+
+interface Props {
+  title: string
+  description?: string
+  canonicalPath?: string
+  image?: string
+  type?: 'website' | 'article'
+  noindex?: boolean
+  showSidebar?: boolean
+  jsonLd?: Record<string, unknown>
+}
+
+const {
+  title,
+  description = site.bio,
+  canonicalPath = Astro.url.pathname,
+  image = site.avatar,
+  type = 'website',
+  noindex = false,
+  showSidebar = false,
+  jsonLd,
+} = Astro.props
+
+const canonicalUrl = new URL(canonicalPath, site.url).href
+const ogImage = new URL(image, site.url).href
+const currentYear = new Date().getUTCFullYear()
+
+const [allPosts, taxonomies, stats] = await Promise.all([
+  getPublishedPosts(),
+  getTaxonomies(),
+  getBlogStats(),
+])
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script is:inline>
+      ;(function () {
+        var root = document.documentElement
+        var stored = null
+        try {
+          stored = localStorage.getItem('theme')
+        } catch (e) {}
+        var mode = stored === 'light' || stored === 'dark' ? stored : 'system'
+        var meta = document.querySelector('meta[name="color-scheme"]')
+        if (meta) meta.content = mode === 'system' ? 'light dark' : mode
+        var isDark =
+          mode === 'dark' ||
+          (mode === 'system' &&
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-color-scheme: dark)').matches)
+        root.classList.remove('light', 'dark')
+        root.classList.add(isDark ? 'dark' : 'light')
+        root.style.colorScheme = isDark ? 'dark' : 'light'
+
+        var sidebarMatch = document.cookie.match(/(?:^|;\s*)sidebar_state=(true|false)/)
+        root.dataset.sidebar = sidebarMatch && sidebarMatch[1] === 'false' ? 'collapsed' : 'expanded'
+
+        try {
+          var savedLocale = localStorage.getItem('blog:locale')
+          if (savedLocale === 'en-US' || savedLocale === 'zh-CN') {
+            root.lang = savedLocale
+          }
+        } catch (e) {}
+      })()
+    </script>
+    <link rel="icon" href={site.favicon} />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    {noindex ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <link rel="canonical" href={canonicalUrl} />
+    )}
+    <meta property="og:title" content={title} />
+    <meta property="og:type" content={type} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:url" content={canonicalUrl} />
+    {jsonLd && (
+      <script
+        type="application/ld+json"
+        set:html={JSON.stringify(jsonLd).replaceAll('<', '\\u003c')}
+      />
+    )}
+    <ClientRouter />
+  </head>
+  <body class="bg-background text-foreground antialiased">
+    <!-- Subtle top ambient dot-grid wash borrowed from shadcn-ui-template -->
+    <div
+      aria-hidden="true"
+      class="app-ambient-backdrop pointer-events-none fixed inset-x-0 top-0 -z-10 h-72"
+    ></div>
+
+    <div class="flex min-h-svh w-full min-w-0 flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <a
+        class="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:border focus:bg-background focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-md"
+        href="#content"
+        data-i18n="skip"
+      >
+        跳至正文
+      </a>
+
+      <TopLoadingBar client:load transition:persist="top-loading-bar" />
+      <SiteHeader posts={allPosts} initialPath={Astro.url.pathname} client:load transition:persist="blog-header" />
+
+      <main
+        id="content"
+        data-page-focus
+        tabindex="-1"
+        class="app-shell min-w-0 flex-1 py-8 outline-none md:py-12"
+      >
+        <div data-smooth-page-outer class="w-full">
+          <!-- Inner wrapper intentionally omits flex-1 so height always reflects natural content -->
+          <div data-smooth-page-inner class="w-full">
+            {showSidebar ? (
+              <div
+                data-blog-grid
+                class="grid gap-8 md:gap-10 lg:gap-14 xl:gap-16 motion-safe:transition-[grid-template-columns] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+              >
+                <aside class="hidden min-w-0 overflow-x-clip md:block">
+                  <BlogSidebar
+                    categories={taxonomies.categories}
+                    tags={taxonomies.tags}
+                    stats={stats}
+                    initialPath={Astro.url.pathname}
+                    client:load
+                    transition:persist="blog-sidebar"
+                  />
+                </aside>
+                <div data-page-stage class="app-page-enter min-w-0">
+                  <slot />
+                </div>
+              </div>
+            ) : (
+              <div data-page-stage class="app-page-enter min-w-0">
+                <slot />
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      <footer class="app-shell flex flex-wrap items-center gap-x-5 gap-y-2 border-t py-6 text-sm text-muted-foreground">
+        <span class="mr-auto tabular-nums">© 2025–{currentYear} {site.author}</span>
+        <a
+          class="transition-colors hover:text-foreground hover:underline underline-offset-4"
+          href="https://beian.miit.gov.cn/"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {site.icp}
+        </a>
+        <a class="transition-colors hover:text-foreground hover:underline underline-offset-4" href="/rss.xml">
+          RSS
+        </a>
+        <a
+          class="transition-colors hover:text-foreground hover:underline underline-offset-4"
+          href="/sitemap-index.xml"
+          data-i18n="map"
+        >
+          站点地图
+        </a>
+      </footer>
+    </div>
+
+    <MobileBottomNav
+      categories={taxonomies.categories}
+      tags={taxonomies.tags}
+      initialPath={Astro.url.pathname}
+      client:load
+      transition:persist="mobile-bottom-nav"
+    />
+    <ToasterViewport client:idle transition:persist="page-toaster" />
+
+    <script>
+      import '@/lib/router-bridge'
+    </script>
+  </body>
+</html>

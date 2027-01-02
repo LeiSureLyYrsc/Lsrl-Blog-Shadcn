@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import { useStore } from '@nanostores/react'
 import { CheckIcon, MonitorIcon, MoonIcon, SunIcon, type LucideIcon } from 'lucide-react'
-import { useTheme } from 'next-themes'
 import { Button } from '@/components/ui/button'
+import { useHydrated } from '@/hooks/use-hydrated'
 import { useI18n, type TranslationKey } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { runThemeTransition } from '@/lib/view-transition'
-
-type ThemeMode = 'light' | 'dark' | 'system'
+import { $theme, resolveModeIsDark, setThemeMode, type ThemeMode } from '@/stores/app'
 
 const THEME_OPTIONS: ReadonlyArray<{
   value: ThemeMode
@@ -18,26 +18,10 @@ const THEME_OPTIONS: ReadonlyArray<{
   { value: 'system', labelKey: 'theme.system', icon: MonitorIcon },
 ]
 
-function normalizeThemeMode(value: string | undefined): ThemeMode {
-  if (value === 'light' || value === 'dark' || value === 'system') {
-    return value
-  }
-  return 'system'
-}
-
-function resolveModeIsDark(mode: ThemeMode): boolean {
-  if (mode === 'dark') return true
-  if (mode === 'light') return false
-  if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches
-  }
-  return false
-}
-
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme()
+  const theme = useStore($theme)
+  const hydrated = useHydrated()
   const { t } = useI18n()
-  const [mounted, setMounted] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -55,7 +39,6 @@ export function ThemeToggle() {
   }
 
   useEffect(() => {
-    setMounted(true)
     return () => {
       clearCloseTimer()
     }
@@ -77,7 +60,7 @@ export function ThemeToggle() {
     }
   }, [open])
 
-  const currentMode: ThemeMode = mounted ? normalizeThemeMode(theme) : 'system'
+  const currentMode: ThemeMode = hydrated ? theme : 'system'
   const currentIndex = THEME_OPTIONS.findIndex((item) => item.value === currentMode)
   const currentOption = THEME_OPTIONS[currentIndex] ?? THEME_OPTIONS[2]
   const CurrentIcon = currentOption.icon
@@ -100,7 +83,7 @@ export function ThemeToggle() {
           }
         })()
       : undefined
-    runThemeTransition(() => setTheme(next), {
+    runThemeTransition(() => setThemeMode(next), {
       nextIsDark: resolveModeIsDark(next),
       origin,
     })
@@ -209,7 +192,7 @@ export function ThemeToggle() {
         role="menu"
         aria-label={t('theme.menuAria')}
         className={cn(
-          'absolute top-full right-0 z-30 pt-1.5 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none',
+          'absolute top-full right-0 z-30 pt-1.5 transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
           open
             ? 'pointer-events-auto translate-y-0 opacity-100'
             : 'pointer-events-none -translate-y-1 opacity-0',

@@ -1,12 +1,13 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useStore } from '@nanostores/react'
 import { APP_CONFIG } from '@/config'
 import { useI18n } from '@/i18n'
 import { pageLoading } from '@/lib/page-loading'
 import { cn } from '@/lib/utils'
+import { $route } from '@/stores/app'
 
 export function TopLoadingBar() {
-  const location = useLocation()
+  const route = useStore($route)
   const { t } = useI18n()
   const snapshot = useSyncExternalStore(
     pageLoading.subscribe,
@@ -16,7 +17,7 @@ export function TopLoadingBar() {
 
   useEffect(() => {
     pageLoading.pulse(APP_CONFIG.loadingBar.routePulseMs)
-  }, [location.pathname, location.search])
+  }, [route.pathname, route.search])
 
   return (
     <div

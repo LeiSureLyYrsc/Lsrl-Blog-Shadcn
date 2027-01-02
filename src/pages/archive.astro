@@ -1,0 +1,20 @@
+---
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import { ArchiveExplorer } from '@/components/blog/ArchiveExplorer'
+import { APP_CONFIG as site } from '@/config'
+import { getPublishedPosts, getTaxonomies } from '@/lib/posts'
+
+const [posts, taxonomies] = await Promise.all([
+  getPublishedPosts(),
+  getTaxonomies(),
+])
+---
+
+<BaseLayout title={`归档 - ${site.name}`} canonicalPath="/archive/" showSidebar>
+  <ArchiveExplorer
+    posts={posts}
+    categories={taxonomies.categories}
+    tags={taxonomies.tags}
+    client:load
+  />
+</BaseLayout>

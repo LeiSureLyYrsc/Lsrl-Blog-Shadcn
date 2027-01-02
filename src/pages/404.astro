@@ -1,0 +1,26 @@
+---
+import { ArrowLeftIcon } from 'lucide-react'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import { APP_CONFIG as site } from '@/config'
+---
+
+<BaseLayout title={`404 - ${site.name}`} canonicalPath="/404.html" noindex>
+  <section class="flex min-h-[55vh] flex-col items-center justify-center gap-5 rounded-2xl border border-dashed p-8 text-center">
+    <span class="inline-flex h-6 items-center rounded-4xl bg-secondary px-3 font-mono text-xs font-medium text-secondary-foreground tabular-nums">
+      404
+    </span>
+    <div class="flex max-w-md flex-col gap-2">
+      <h1 class="text-2xl font-semibold tracking-tight" data-i18n="error">找不到这个页面</h1>
+      <p class="text-sm leading-relaxed text-muted-foreground" data-i18n="error.desc">
+        该链接可能已失效或输入有误，请返回首页继续浏览。
+      </p>
+    </div>
+    <a
+      href="/"
+      class="inline-flex h-9 items-center justify-center gap-2 rounded-lg border bg-background px-4 text-sm font-medium transition-colors hover:bg-muted"
+    >
+      <ArrowLeftIcon className="size-4" aria-hidden="true" />
+      <span data-i18n="back">返回首页</span>
+    </a>
+  </section>
+</BaseLayout>

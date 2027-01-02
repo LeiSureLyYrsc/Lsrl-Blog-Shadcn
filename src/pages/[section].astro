@@ -1,0 +1,117 @@
+---
+import { getEntry, render } from 'astro:content'
+import { ArrowUpRightIcon } from 'lucide-react'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import { APP_CONFIG as site, sections, type SectionKey } from '@/config'
+import friendsData from '@/friends.json'
+import sponsorsData from '@/donate.json'
+
+const SECTION_LABELS: Record<SectionKey, string> = {
+  about: '关于',
+  contact: '联系',
+  friends: '友链',
+  donate: '赞助',
+}
+
+export function getStaticPaths() {
+  return sections.map((section) => ({
+    params: { section },
+    props: { section },
+  }))
+}
+
+const { section } = Astro.props as { section: SectionKey }
+const entry = await getEntry('spec', section)
+if (!entry) {
+  throw new Error(`Missing spec markdown entry: src/content/spec/${section}.md`)
+}
+const { Content } = await render(entry)
+const title = `${SECTION_LABELS[section]} - ${site.name}`
+---
+
+<BaseLayout title={title} canonicalPath={`/${section}/`}>
+  <article lang="zh-CN" class="mx-auto flex max-w-3xl flex-col gap-8">
+    <h1 class="text-3xl font-semibold tracking-tight" data-i18n={section}>
+      {SECTION_LABELS[section]}
+    </h1>
+
+    {section === 'friends' && (
+      <div class="flex flex-col gap-8">
+        {friendsData.map((group) => (
+          <section class="flex flex-col gap-4">
+            <h2 class="text-xl font-semibold tracking-tight">{group.title}</h2>
+            <div class="grid gap-3 sm:grid-cols-2">
+              {group.links.map((friend) => (
+                <a
+                  href={friend.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="app-interactive-card group flex items-center gap-3.5 rounded-xl border bg-card/70 p-3.5"
+                >
+                  <span class="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted text-sm font-medium text-muted-foreground">
+                    <span aria-hidden="true">{friend.name[0]}</span>
+                    <img
+                      src={friend.avatar.replace(/^http:/, 'https:')}
+                      alt=""
+                      loading="lazy"
+                      decoding="async"
+                      referrerpolicy="no-referrer"
+                      onerror="this.remove()"
+                      class="absolute inset-0 aspect-square size-full object-cover"
+                    />
+                  </span>
+                  <div class="flex min-w-0 flex-1 flex-col gap-0.5">
+                    <div class="flex items-center gap-1.5">
+                      <span class="truncate text-sm font-medium">{friend.name}</span>
+                      <ArrowUpRightIcon
+                        className="size-3.5 shrink-0 text-muted-foreground opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100"
+                        aria-hidden="true"
+                      />
+                    </div>
+                    <p class="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      {friend.description}
+                    </p>
+                  </div>
+                </a>
+              ))}
+            </div>
+          </section>
+        ))}
+      </div>
+    )}
+
+    <div class="app-prose">
+      <Content />
+    </div>
+
+    {section === 'donate' && sponsorsData.length > 0 && (
+      <section class="flex flex-col gap-4 border-t pt-6">
+        <h2 class="text-xl font-semibold tracking-tight" data-i18n="sponsors">捐赠名单</h2>
+        <ul class="grid gap-3 sm:grid-cols-2">
+          {sponsorsData.map((person) => (
+            <li class="flex items-center gap-3 rounded-xl border bg-card/70 px-3.5 py-3">
+              <span class="relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border bg-muted text-sm font-medium text-muted-foreground">
+                <span aria-hidden="true">{person.name[0]}</span>
+                <img
+                  src={person.avatar.replace(/^http:/, 'https:')}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  referrerpolicy="no-referrer"
+                  onerror="this.remove()"
+                  class="absolute inset-0 aspect-square size-full object-cover"
+                />
+              </span>
+              <span class="min-w-0 flex-1 truncate text-sm font-medium">{person.name}</span>
+              {person.number && (
+                <span class="inline-flex h-5 shrink-0 items-center rounded-4xl bg-secondary px-2 text-xs font-medium text-secondary-foreground tabular-nums">
+                  {person.number}
+                </span>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+    )}
+  </article>
+</BaseLayout>

@@ -5,16 +5,17 @@ import {
   useRef,
   useState,
 } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { useStore } from '@nanostores/react'
 import {
   ChevronRightIcon,
   FolderIcon,
-  TagsIcon,
-  RssIcon,
-  Layers3Icon,
   LayoutGridIcon,
+  RssIcon,
+  SquareTerminalIcon,
+  TagsIcon,
   XIcon,
 } from 'lucide-react'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import {
   Collapsible,
@@ -28,26 +29,16 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
-import {
-  SidebarGroup,
-  SidebarGroupContent,
-  useSidebar,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
-  SidebarSeparator,
-} from '@/components/ui/sidebar'
-import { APP_CONFIG, navItems } from '@/config'
+import { Separator } from '@/components/ui/separator'
 import { LanguageToggle } from '@/components/language-toggle'
-import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar'
-import { activeSection, archiveUrl, categories, tags } from '@/lib/blog'
+import { APP_CONFIG, navItems } from '@/config'
 import { useDockItems } from '@/hooks/use-dock-items'
+import { useHydrated } from '@/hooks/use-hydrated'
 import { useI18n } from '@/i18n'
+import { activeSection, archiveUrl } from '@/lib/blog-urls'
 import { cn } from '@/lib/utils'
 import { useTransitionNavigate } from '@/lib/view-transition'
+import { $mobileMenuOpen, $route } from '@/stores/app'
 
 type DragTarget =
   | { type: 'tab'; index: number }
@@ -122,10 +113,21 @@ function triggerHaptic(durationMs: number) {
   }
 }
 
-export function MobileBottomNav() {
-  const location = useLocation()
+interface MobileBottomNavProps {
+  categories: Array<[string, number]>
+  tags: Array<[string, number]>
+  initialPath: string
+}
+
+export function MobileBottomNav({ categories, tags, initialPath }: MobileBottomNavProps) {
+  const route = useStore($route)
+  const menuOpen = useStore($mobileMenuOpen)
   const { t } = useI18n()
   const transitionNavigate = useTransitionNavigate()
+
+  const setMenuOpen = useCallback((next: boolean) => {
+    $mobileMenuOpen.set(next)
+  }, [])
 
   const dockRowRef = useRef<HTMLDivElement | null>(null)
   const navRef = useRef<HTMLElement | null>(null)
@@ -145,20 +147,23 @@ export function MobileBottomNav() {
   const sheetSettleTimerRef = useRef<number | null>(null)
   const sheetSuppressClickUntilRef = useRef(0)
 
-  const { openMobile: menuOpen, setOpenMobile: setMenuOpen, isMobile } = useSidebar()
   const [sheetDrag, setSheetDrag] = useState<SheetDragState | null>(null)
   const [dismissedByDrag, setDismissedByDrag] = useState(false)
   const [lens, setLens] = useState<LensState | null>(null)
-  const [restingPill, setRestingPill] = useState<{ left: number; width: number } | null>(
-    null,
-  )
+  const [restingPill, setRestingPill] = useState<{ left: number; width: number } | null>(null)
   const [restingReady, setRestingReady] = useState(false)
+  const hydrated = useHydrated()
   const dockItems = useDockItems()
-  const section = activeSection(location.pathname)
-  const activeIndex = dockItems.findIndex(item => item.labelKey === section)
+  const pathname = hydrated ? route.pathname : initialPath
+  const search = hydrated ? route.search : ''
+  const section = activeSection(pathname)
+  const activeIndex = dockItems.findIndex((item) => item.labelKey === section)
   const hasHiddenActive = activeIndex < 0 && section !== 'error'
-  const filters = new URLSearchParams(location.search)
-  useEffect(() => { setMenuOpen(false) }, [location.key, isMobile, setMenuOpen])
+  const filters = new URLSearchParams(search)
+
+  useEffect(() => {
+    setMenuOpen(false)
+  }, [route.pathname, route.search, setMenuOpen])
 
   const clearTimers = useCallback(() => {
     if (holdTimerRef.current !== null) {
@@ -207,19 +212,14 @@ export function MobileBottomNav() {
   }, [clearSheetTimers, clearTimers])
 
   const startSheetDragSession = useCallback(
-    (
-      startX: number,
-      startY: number,
-      zone: 'handle' | 'scroll' | 'footer',
-    ) => {
+    (startX: number, startY: number, zone: 'handle' | 'scroll' | 'footer') => {
       const sheetEl = menuSheetRef.current
       if (!sheetEl) return null
 
       sheetDragCleanupRef.current?.()
       clearSheetTimers()
 
-      let decision: 'pending' | 'drag' | 'scroll' =
-        zone === 'handle' ? 'drag' : 'pending'
+      let decision: 'pending' | 'drag' | 'scroll' = zone === 'handle' ? 'drag' : 'pending'
       let lastY = startY
       let lastTime = performance.now()
       let velocityY = 0
@@ -271,8 +271,7 @@ export function MobileBottomNav() {
             if (scroller) {
               const atTop = scroller.scrollTop <= 0
               const atBottom =
-                scroller.scrollTop + scroller.clientHeight >=
-                scroller.scrollHeight - 1
+                scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1
               if ((dy > 0 && !atTop) || (dy < 0 && !atBottom)) {
                 decision = 'scroll'
                 return false
@@ -336,14 +335,11 @@ export function MobileBottomNav() {
 
       return { move, end }
     },
-    [clearSheetTimers],
+    [clearSheetTimers, setMenuOpen],
   )
 
   const handleSheetPointerDown = useCallback(
-    (
-      event: React.PointerEvent<HTMLElement>,
-      zone: 'handle' | 'scroll' | 'footer',
-    ) => {
+    (event: React.PointerEvent<HTMLElement>, zone: 'handle' | 'scroll' | 'footer') => {
       if (event.pointerType === 'touch') return
       if (event.button !== 0) return
       const target = event.target as HTMLElement | null
@@ -387,10 +383,7 @@ export function MobileBottomNav() {
   )
 
   const handleSheetTouchStart = useCallback(
-    (
-      event: React.TouchEvent<HTMLElement>,
-      zone: 'handle' | 'scroll' | 'footer',
-    ) => {
+    (event: React.TouchEvent<HTMLElement>, zone: 'handle' | 'scroll' | 'footer') => {
       if (event.touches.length !== 1) return
       const target = event.target as HTMLElement | null
       if (target?.closest('[data-slot="sheet-close"]')) return
@@ -415,9 +408,9 @@ export function MobileBottomNav() {
       }
 
       const onTouchMove = (e: TouchEvent) => {
-        const t = findTouch(e.touches)
-        if (!t) return
-        if (session.move(t.clientX, t.clientY) && e.cancelable) {
+        const currentTouch = findTouch(e.touches)
+        if (!currentTouch) return
+        if (session.move(currentTouch.clientX, currentTouch.clientY) && e.cancelable) {
           e.preventDefault()
         }
       }
@@ -479,10 +472,10 @@ export function MobileBottomNav() {
   const go = useCallback(
     (to: string) => {
       setMenuOpen(false)
-      if (`${location.pathname}${location.search}${location.hash}` === to) return
+      if (`${route.pathname}${route.search}${route.hash}` === to) return
       transitionNavigate(to)
     },
-    [location.hash, location.pathname, location.search, transitionNavigate],
+    [route.hash, route.pathname, route.search, setMenuOpen, transitionNavigate],
   )
 
   const handleDockPointerDown = useCallback(
@@ -495,7 +488,6 @@ export function MobileBottomNav() {
       const dockEl = dockRowRef.current
       if (!dockEl) return
 
-      // Clear any previous gesture cleanly
       cleanupDragRef.current?.()
       clearTimers()
       setLens((prev) => (prev === null ? prev : null))
@@ -636,17 +628,10 @@ export function MobileBottomNav() {
       }
 
       const computeLensBox = (relX: number): RectBox => {
-        if (slots.length === 0) {
-          return startRect
-        }
+        if (slots.length === 0) return startRect
         const first = slots[0]
         if (slots.length === 1 || relX <= first.center) {
-          const center = rubberBand(
-            relX,
-            first.center,
-            first.center,
-            LENS_EDGE_RUBBER_FACTOR,
-          )
+          const center = rubberBand(relX, first.center, first.center, LENS_EDGE_RUBBER_FACTOR)
           return {
             left: center - first.rect.width / 2,
             top: first.rect.top,
@@ -656,12 +641,7 @@ export function MobileBottomNav() {
         }
         const last = slots[slots.length - 1]
         if (relX >= last.center) {
-          const center = rubberBand(
-            relX,
-            last.center,
-            last.center,
-            LENS_EDGE_RUBBER_FACTOR,
-          )
+          const center = rubberBand(relX, last.center, last.center, LENS_EDGE_RUBBER_FACTOR)
           return {
             left: center - last.rect.width / 2,
             top: last.rect.top,
@@ -682,8 +662,7 @@ export function MobileBottomNav() {
         const span = b.center - a.center
         const t = span > 0 ? Math.min(1, Math.max(0, (relX - a.center) / span)) : 0
         const smoothT = t * t * (3 - 2 * t)
-        const magnetT =
-          t - (LENS_MAGNET_STRENGTH / (2 * Math.PI)) * Math.sin(2 * Math.PI * t)
+        const magnetT = t - (LENS_MAGNET_STRENGTH / (2 * Math.PI)) * Math.sin(2 * Math.PI * t)
         const center = a.center + span * magnetT
         const width = a.rect.width + (b.rect.width - a.rect.width) * smoothT
         const height = a.rect.height + (b.rect.height - a.rect.height) * smoothT
@@ -702,10 +681,8 @@ export function MobileBottomNav() {
           currentTarget = nextTarget
           if (nextTarget) triggerHaptic(5)
         }
-
         const relX = clientX - dockRect.left
         const lensBox = computeLensBox(relX)
-
         setLens({
           phase: 'dragging',
           ...lensBox,
@@ -749,9 +726,7 @@ export function MobileBottomNav() {
           return
         }
 
-        if (moveEvent.cancelable) {
-          moveEvent.preventDefault()
-        }
+        if (moveEvent.cancelable) moveEvent.preventDefault()
         updateLensAt(moveEvent.clientX, moveEvent.clientY)
       }
 
@@ -763,10 +738,7 @@ export function MobileBottomNav() {
           holdTimerRef.current = null
         }
 
-        if (!dragActive) {
-          // Normal tap — let button onClick handle navigation/toggle
-          return
-        }
+        if (!dragActive) return
 
         suppressClickUntilRef.current = performance.now() + 350
 
@@ -780,9 +752,7 @@ export function MobileBottomNav() {
             target: null,
             fadeOut: false,
           })
-          if (targetItem) {
-            go(targetItem.to)
-          }
+          if (targetItem) go(targetItem.to)
           settleTimerRef.current = window.setTimeout(() => {
             setLens(null)
             settleTimerRef.current = null
@@ -791,7 +761,6 @@ export function MobileBottomNav() {
         }
 
         if (currentTarget?.type === 'menu') {
-          // Spring back to pre-drag tab without changing page, then open menu
           triggerHaptic(12)
           setLens({
             phase: 'spring-back',
@@ -810,7 +779,6 @@ export function MobileBottomNav() {
           return
         }
 
-        // Released outside cancel zone — spring back with no action
         setLens({
           phase: 'spring-back',
           ...returnRect,
@@ -854,13 +822,10 @@ export function MobileBottomNav() {
         activateDrag(startX, startY)
       }, 180)
     },
-    [activeIndex, clearTimers, dockItems, go],
+    [activeIndex, clearTimers, dockItems, go, setMenuOpen],
   )
 
-  const handleNavClick = (
-    e: React.MouseEvent<HTMLAnchorElement>,
-    to: string,
-  ) => {
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, to: string) => {
     if (
       e.defaultPrevented ||
       e.button !== 0 ||
@@ -876,8 +841,7 @@ export function MobileBottomNav() {
   }
 
   const isDragging = lens?.phase === 'dragging'
-  const hoveredTabIndex =
-    isDragging && lens?.target?.type === 'tab' ? lens.target.index : -1
+  const hoveredTabIndex = isDragging && lens?.target?.type === 'tab' ? lens.target.index : -1
   const hoveredMenu = isDragging && lens?.target?.type === 'menu'
 
   return (
@@ -898,24 +862,19 @@ export function MobileBottomNav() {
                 aria-hidden="true"
                 style={{
                   width: restingPill ? `${restingPill.width}px` : undefined,
-                  transform: restingPill
-                    ? `translate3d(${restingPill.left}px, 0, 0)`
-                    : undefined,
+                  transform: restingPill ? `translate3d(${restingPill.left}px, 0, 0)` : undefined,
                 }}
                 className={cn(
                   'app-glass-pill pointer-events-none absolute inset-y-1 left-0 z-0 rounded-full',
                   restingReady &&
                     'transition-[transform,width,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-                  !restingPill || activeIndex < 0 || lens !== null
-                    ? 'opacity-0'
-                    : 'opacity-100',
+                  !restingPill || activeIndex < 0 || lens !== null ? 'opacity-0' : 'opacity-100',
                 )}
               />
 
               {dockItems.map((item, index) => {
                 const active = index === activeIndex
-                const emphasized =
-                  hoveredTabIndex === index || (active && lens === null)
+                const emphasized = hoveredTabIndex === index || (active && lens === null)
                 return (
                   <button
                     key={item.to}
@@ -925,9 +884,7 @@ export function MobileBottomNav() {
                     type="button"
                     data-dock-item=""
                     aria-current={active ? 'page' : undefined}
-                    onPointerDown={(e) =>
-                      handleDockPointerDown(e, { type: 'tab', index })
-                    }
+                    onPointerDown={(e) => handleDockPointerDown(e, { type: 'tab', index })}
                     onClick={() => {
                       if (performance.now() < suppressClickUntilRef.current) return
                       go(item.to)
@@ -1017,11 +974,11 @@ export function MobileBottomNav() {
           ref={menuSheetRef}
           side="bottom"
           showCloseButton
-          onOpenAutoFocus={event => {
+          onOpenAutoFocus={(event) => {
             event.preventDefault()
             menuSheetRef.current?.focus({ preventScroll: true })
           }}
-          onCloseAutoFocus={event => {
+          onCloseAutoFocus={(event) => {
             event.preventDefault()
             if (menuBtnRef.current?.offsetWidth) menuBtnRef.current.focus({ preventScroll: true })
           }}
@@ -1063,9 +1020,9 @@ export function MobileBottomNav() {
                   : 'w-10 bg-muted-foreground/30',
               )}
             />
-            <SheetHeader className="flex flex-row items-center gap-2.5 px-4 pt-3 pb-2">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                <Layers3Icon className="size-4" />
+            <SheetHeader className="flex flex-row items-center gap-2.5 px-4 pt-3 pb-2.5">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
+                <SquareTerminalIcon className="size-4" aria-hidden="true" />
               </div>
               <div className="flex min-w-0 flex-1 flex-col pr-8 text-left leading-tight">
                 <SheetTitle className="truncate text-sm font-semibold">
@@ -1078,80 +1035,107 @@ export function MobileBottomNav() {
             </SheetHeader>
           </div>
 
-          <SidebarSeparator className="mx-0" />
+          <Separator />
 
           <div
             ref={menuScrollRef}
             onPointerDown={(e) => handleSheetPointerDown(e, 'scroll')}
             onTouchStart={(e) => handleSheetTouchStart(e, 'scroll')}
-            className="flex min-h-0 flex-1 flex-col overflow-y-auto py-1"
+            className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2"
           >
-            <SidebarGroup>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {navItems.map(item => (
-                    <SidebarMenuItem key={item.to}>
-                      <SidebarMenuButton asChild isActive={item.labelKey === section} className="h-11">
-                        <NavLink to={item.to} end onClick={e => handleNavClick(e, item.to)}>
-                          <item.icon /><span>{t(item.labelKey)}</span>
-                        </NavLink>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-            <SidebarSeparator className="mx-0" />
-            <SidebarGroup>
-              <SidebarMenu>
-                {(['category', 'tag'] as const).map(type => {
-                  const Icon = type === 'category' ? FolderIcon : TagsIcon
-                  const entries = type === 'category' ? categories : tags
-                  return (
-                    <Collapsible key={type} asChild defaultOpen={filters.has(type) || type === 'category'}>
-                      <SidebarMenuItem>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton className="group/filter h-11">
-                            <Icon /><span>{t(type === 'category' ? 'category' : 'tags')}</span>
-                            <ChevronRightIcon className="ml-auto transition-transform group-data-[state=open]/filter:rotate-90" />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent className="app-collapsible-content">
-                          <SidebarMenuSub>
-                            {entries.map(([name, count]) => {
-                              const to = archiveUrl(type, name)
-                              return (
-                                <SidebarMenuSubItem key={to}>
-                                  <SidebarMenuSubButton className="h-10" asChild isActive={name ? filters.get(type) === name : filters.has('uncategorized')}>
-                                    <NavLink to={to} onClick={e => handleNavClick(e, to)}>
-                                      <span className="truncate">{name || t('none')}</span><span className="ml-auto tabular-nums">{count}</span>
-                                    </NavLink>
-                                  </SidebarMenuSubButton>
-                                </SidebarMenuSubItem>
-                              )
-                            })}
-                          </SidebarMenuSub>
-                        </CollapsibleContent>
-                      </SidebarMenuItem>
-                    </Collapsible>
-                  )
-                })}
-              </SidebarMenu>
-            </SidebarGroup>
+            <nav aria-label={t('menu')} className="flex flex-col gap-1">
+              {navItems.map((item) => {
+                const isActive = item.labelKey === section
+                return (
+                  <a
+                    key={item.to}
+                    href={item.to}
+                    onClick={(e) => handleNavClick(e, item.to)}
+                    aria-current={isActive ? 'page' : undefined}
+                    className={cn(
+                      'flex h-11 items-center gap-3 rounded-lg px-3 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                      isActive && 'bg-sidebar-active font-medium text-foreground',
+                    )}
+                  >
+                    <item.icon className="size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{t(item.labelKey)}</span>
+                  </a>
+                )
+              })}
+            </nav>
+
+            <Separator className="my-2" />
+
+            <div className="flex flex-col gap-1">
+              {(['category', 'tag'] as const).map((type) => {
+                const Icon = type === 'category' ? FolderIcon : TagsIcon
+                const entries = type === 'category' ? categories : tags
+                return (
+                  <Collapsible
+                    key={type}
+                    defaultOpen={filters.has(type) || type === 'category'}
+                    className="group/filter"
+                  >
+                    <CollapsibleTrigger className="flex h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground">
+                      <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      <span>{t(type === 'category' ? 'category' : 'tags')}</span>
+                      <ChevronRightIcon className="ml-auto size-4 transition-transform duration-200 group-data-[state=open]/filter:rotate-90" />
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="app-collapsible-content">
+                      <div className="ml-5 flex flex-col gap-0.5 border-l border-sidebar-border py-1 pl-2.5">
+                        {entries.map(([name, count]) => {
+                          const to = archiveUrl(type, name)
+                          const isActive = name
+                            ? filters.get(type) === name
+                            : filters.has('uncategorized')
+                          return (
+                            <a
+                              key={to}
+                              href={to}
+                              onClick={(e) => handleNavClick(e, to)}
+                              className={cn(
+                                'flex h-10 items-center justify-between gap-2 rounded-md px-2.5 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
+                                isActive && 'bg-sidebar-active font-medium text-foreground',
+                              )}
+                            >
+                              <span className="truncate">{name || t('none')}</span>
+                              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                {count}
+                              </span>
+                            </a>
+                          )
+                        })}
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
+                )
+              })}
+            </div>
           </div>
 
-          <SidebarSeparator className="mx-0" />
+          <Separator />
           <div
             onPointerDown={(e) => handleSheetPointerDown(e, 'footer')}
             onTouchStart={(e) => handleSheetTouchStart(e, 'footer')}
             className="p-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]"
           >
             <div className="flex items-center gap-2 px-2">
-              <NavLink to="/about/" onClick={e => handleNavClick(e, '/about/')} className="mr-auto flex items-center gap-2 py-1">
-                <Avatar><AvatarImage src={APP_CONFIG.avatar} alt="" /><AvatarFallback>{APP_CONFIG.author[0]}</AvatarFallback></Avatar>
-                <strong>{APP_CONFIG.author}</strong>
-              </NavLink>
-              <Button asChild size="icon" variant="ghost"><a href="/rss.xml" aria-label="RSS"><RssIcon data-icon="inline-start" /></a></Button>
+              <a
+                href="/about/"
+                onClick={(e) => handleNavClick(e, '/about/')}
+                className="mr-auto flex items-center gap-2.5 py-1"
+              >
+                <Avatar className="size-8 rounded-lg">
+                  <AvatarImage src={APP_CONFIG.avatar} alt="" />
+                  <AvatarFallback>{APP_CONFIG.author[0]}</AvatarFallback>
+                </Avatar>
+                <strong className="text-sm font-semibold">{APP_CONFIG.author}</strong>
+              </a>
+              <Button asChild size="icon" variant="ghost">
+                <a href="/rss.xml" aria-label="RSS">
+                  <RssIcon data-icon="inline-start" />
+                </a>
+              </Button>
               <LanguageToggle />
             </div>
           </div>

@@ -1,9 +1,11 @@
 import { ArchiveIcon, HeartIcon, HomeIcon, Link2Icon, MailIcon, UserRoundIcon } from 'lucide-react'
 
+const env = import.meta.env ?? ({} as Record<string, string | undefined>)
+
 export const APP_CONFIG = {
-  name: import.meta.env.VITE_APP_NAME || "Murasame's Blog",
+  name: env.PUBLIC_APP_NAME || env.VITE_APP_NAME || "Murasame's Blog",
   subtitle: 'Ciallo(∠・ω< )⌒★',
-  url: (import.meta.env.VITE_SITE_URL || 'https://blog.shirayukinoa.top').replace(/\/+$/, ''),
+  url: (env.PUBLIC_SITE_URL || env.VITE_SITE_URL || 'https://blog.shirayukinoa.top').replace(/\/+$/, ''),
   favicon: '/favicon/Murasame-logo.jpg',
   defaultTheme: 'system',
   toastPosition: 'bottom-right',
@@ -21,14 +23,26 @@ export const APP_CONFIG = {
 } as const
 
 export const sections = ['about', 'contact', 'friends', 'donate'] as const
+export type SectionKey = (typeof sections)[number]
 export const navigation = ['home', 'archive', ...sections] as const
+export type NavKey = (typeof navigation)[number]
+
 const navIcons = {
-  home: HomeIcon, archive: ArchiveIcon, about: UserRoundIcon,
-  contact: MailIcon, friends: Link2Icon, donate: HeartIcon,
+  home: HomeIcon,
+  archive: ArchiveIcon,
+  about: UserRoundIcon,
+  contact: MailIcon,
+  friends: Link2Icon,
+  donate: HeartIcon,
 }
-export const navItems = navigation.map(labelKey => ({
-  labelKey, icon: navIcons[labelKey], to: labelKey === 'home' ? '/' : `/${labelKey}/`,
+
+export const navItems = navigation.map((labelKey) => ({
+  labelKey,
+  icon: navIcons[labelKey],
+  to: labelKey === 'home' ? '/' : `/${labelKey}/`,
 }))
-export const dockItems = (wide: boolean) => navItems.slice(0, wide
-  ? APP_CONFIG.mobileNav.maxVisibleWide : APP_CONFIG.mobileNav.maxVisibleCompact)
+
+export const dockItems = (wide: boolean) =>
+  navItems.slice(0, wide ? APP_CONFIG.mobileNav.maxVisibleWide : APP_CONFIG.mobileNav.maxVisibleCompact)
+
 export const pageSize = 8

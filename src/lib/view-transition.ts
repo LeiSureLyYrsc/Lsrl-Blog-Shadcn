@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { flushSync } from 'react-dom'
-import { useNavigate, type NavigateOptions, type To } from 'react-router-dom'
+import { navigate as astroNavigate } from 'astro:transitions/client'
+import { syncRouteFromLocation } from '@/stores/app'
 
 interface ViewTransitionOptions {
   rootClass?: string
@@ -194,18 +195,56 @@ export function runThemeTransition(
     options.onFinished?.()
   }
 }
-export function useTransitionNavigate() {
-  const navigate = useNavigate()
 
-  return useCallback(
-    (to: To, options?: NavigateOptions) => {
-      navigate(to, options)
-      requestAnimationFrame(() => {
-        document
-          .querySelector<HTMLElement>('[data-page-focus]')
-          ?.focus({ preventScroll: true })
-      })
-    },
-    [navigate],
-  )
+export function navigateClient(to: string, options?: { history?: 'push' | 'replace' }): void {
+  if (typeof window === 'undefined') return
+  const target = new URL(to, window.location.origin)
+  if (target.origin !== window.location.origin) {
+    window.location.href = target.href
+    return
+  }
+
+  // Same-path query update (e.g., archive filters): update history cleanly without swapping shell.
+  if (
+    target.pathname === window.location.pathname &&
+    target.pathname.replace(/\/+$/, '') === '/archive'
+  ) {
+    if (target.search !== window.location.search || target.hash !== window.location.hash) {
+      const method = options?.history === 'replace' ? 'replaceState' : 'pushState'
+      window.history[method](window.history.state, '', target.pathname + target.search + target.hash)
+      syncRouteFromLocation()
+      window.dispatchEvent(new CustomEvent('blog:route-change'))
+    }
+    return
+  }
+
+  if (
+    target.pathname === window.location.pathname &&
+    target.search === window.location.search &&
+    target.hash
+  ) {
+    try {
+      const id = decodeURIComponent(target.hash.slice(1))
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+    } catch {
+      // Ignore invalid fragments.
+    }
+    window.history.pushState(window.history.state, '', target.pathname + target.search + target.hash)
+    syncRouteFromLocation()
+    return
+  }
+
+  void astroNavigate(target.pathname + target.search + target.hash, {
+    history: options?.history ?? 'push',
+  }).then(() => {
+    requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('[data-page-focus]')?.focus({ preventScroll: true })
+    })
+  })
+}
+
+export function useTransitionNavigate() {
+  return useCallback((to: string, options?: { history?: 'push' | 'replace' }) => {
+    navigateClient(to, options)
+  }, [])
 }

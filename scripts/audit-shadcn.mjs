@@ -5,11 +5,13 @@ const ROOT = process.cwd()
 
 const UI_RULE_TARGETS = [
   'src/pages',
+  'src/layouts',
   'src/components/layout',
+  'src/components/blog',
   'src/components/common',
   'src/config.ts',
   'src/context',
-  'src/App.tsx',
+  'src/stores',
 ]
 
 const UI_BANNED_PATTERNS = [
@@ -24,7 +26,7 @@ const UI_BANNED_PATTERNS = [
   { name: 'banned-select-trigger', regex: /<SelectTrigger\b/ },
 ]
 
-const SCAN_EXTS = new Set(['.ts', '.tsx', '.js', '.mjs', '.css', '.html', '.json'])
+const SCAN_EXTS = new Set(['.astro', '.ts', '.tsx', '.js', '.mjs', '.css', '.html', '.json'])
 
 function collectFiles(target) {
   const full = path.join(ROOT, target)
@@ -33,7 +35,7 @@ function collectFiles(target) {
   if (stat.isFile()) return [full]
   const results = []
   for (const entry of fs.readdirSync(full, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name === 'dist') continue
+    if (entry.name === 'node_modules' || entry.name === 'dist' || entry.name === '.astro') continue
     const next = path.join(full, entry.name)
     if (entry.isDirectory()) {
       results.push(...collectFiles(path.relative(ROOT, next)))
@@ -58,8 +60,9 @@ function scanFile(filePath, patterns) {
   return hits
 }
 
-const violations = UI_RULE_TARGETS.flatMap(collectFiles)
-  .flatMap(file => scanFile(file, UI_BANNED_PATTERNS))
+const violations = UI_RULE_TARGETS.flatMap(collectFiles).flatMap((file) =>
+  scanFile(file, UI_BANNED_PATTERNS),
+)
 
 if (violations.length > 0) {
   for (const v of violations) {

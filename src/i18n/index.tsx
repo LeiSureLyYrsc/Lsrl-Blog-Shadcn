@@ -1,22 +1,11 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react'
-import { enUS } from '@/i18n/en-US'
-import { zhCN, type TranslationDict, type TranslationKey } from '@/i18n/zh-CN'
+import { useCallback, type ReactNode } from 'react'
+import { useStore } from '@nanostores/react'
+import { useHydrated } from '@/hooks/use-hydrated'
+import type { TranslationKey } from '@/i18n/zh-CN'
+import { $locale, setLocale, translateKey } from '@/stores/app'
 import type { Locale } from '@/types'
 
 export type { TranslationKey } from '@/i18n/zh-CN'
-
-const MESSAGES: Record<Locale, TranslationDict> = {
-  'zh-CN': zhCN,
-  'en-US': enUS,
-}
 
 export const SUPPORTED_LOCALES: ReadonlyArray<{
   value: Locale
@@ -31,66 +20,23 @@ export type TranslateFn = (
   vars?: Record<string, string | number>,
 ) => string
 
-export function translate(
-  locale: Locale,
-  key: TranslationKey,
-  vars?: Record<string, string | number>,
-): string {
-  const dict = MESSAGES[locale] ?? zhCN
-  const template = dict[key] ?? zhCN[key] ?? key
-  if (!vars) return template
-  return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) =>
-    vars[name] !== undefined ? String(vars[name]) : '',
-  )
+export const translate = translateKey
+
+export function I18nProvider({ children }: { children: ReactNode }) {
+  return <>{children}</>
 }
 
-interface I18nContextValue {
+export function useI18n(): {
   locale: Locale
   setLocale: (locale: Locale) => void
   t: TranslateFn
-}
-
-const I18nContext = createContext<I18nContextValue | null>(null)
-
-export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, changeLocale] = useState<Locale>('zh-CN')
-  useEffect(() => {
-    try {
-      if (localStorage.getItem('blog:locale') === 'en-US') changeLocale('en-US')
-    } catch { /* Private browsing may block storage. */ }
-  }, [])
-
-  useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.lang = locale
-    }
-  }, [locale])
-
-  const setLocale = useCallback(
-    (next: Locale) => {
-      changeLocale(next)
-      try { localStorage.setItem('blog:locale', next) } catch { /* Session only. */ }
-    },
-    [],
-  )
-
+} {
+  const hydrated = useHydrated()
+  const locale = useStore($locale)
+  const activeLocale: Locale = hydrated ? locale : 'zh-CN'
   const t = useCallback<TranslateFn>(
-    (key, vars) => translate(locale, key, vars),
-    [locale],
+    (key, vars) => translateKey(activeLocale, key, vars),
+    [activeLocale],
   )
-
-  const value = useMemo<I18nContextValue>(
-    () => ({ locale, setLocale, t }),
-    [locale, setLocale, t],
-  )
-
-  return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>
-}
-
-export function useI18n(): I18nContextValue {
-  const ctx = useContext(I18nContext)
-  if (!ctx) {
-    throw new Error('useI18n must be used inside I18nProvider')
-  }
-  return ctx
+  return { locale: activeLocale, setLocale, t }
 }

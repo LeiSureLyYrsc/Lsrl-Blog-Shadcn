@@ -1,0 +1,181 @@
+---
+import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon, Clock3Icon, FolderIcon } from 'lucide-react'
+import BaseLayout from '@/layouts/BaseLayout.astro'
+import { APP_CONFIG as site, pageSize } from '@/config'
+import { archiveUrl, listUrl, postUrl, totalPagesFor } from '@/lib/blog-urls'
+import { getBlogStats, getPublishedPosts } from '@/lib/posts'
+import { cn } from '@/lib/utils'
+
+export async function getStaticPaths() {
+  const posts = await getPublishedPosts()
+  const totalPages = totalPagesFor(posts.length)
+  return Array.from({ length: totalPages }, (_, index) => {
+    const page = index + 1
+    return {
+      params: { page: page === 1 ? undefined : String(page) },
+      props: { page, totalPages, posts: posts.slice(index * pageSize, page * pageSize) },
+    }
+  })
+}
+
+const { page, totalPages, posts } = Astro.props
+const stats = await getBlogStats()
+const title = page === 1 ? site.name : `首页 ${page} - ${site.name}`
+const formattedWords = stats.words >= 1000 ? `${(stats.words / 1000).toFixed(1)}k` : String(stats.words)
+---
+
+<BaseLayout title={title} canonicalPath={listUrl(page)} showSidebar>
+  <div class="min-w-0">
+    <h1 class="sr-only" data-i18n="recent">最新文章</h1>
+
+    {page === 1 && (
+      <section class="mb-6 flex items-center gap-3.5 rounded-2xl border bg-card/65 p-4 md:hidden">
+        <img
+          src={site.avatar}
+          alt={site.author}
+          width="52"
+          height="52"
+          loading="eager"
+          decoding="async"
+          class="size-13 shrink-0 rounded-xl border object-cover"
+        />
+        <div class="flex min-w-0 flex-1 flex-col gap-1">
+          <div class="flex items-baseline gap-2">
+            <span class="truncate text-base font-semibold tracking-tight">{site.author}</span>
+            <span class="truncate text-xs text-muted-foreground">{site.subtitle}</span>
+          </div>
+          <p lang="zh-CN" class="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+            {site.bio}
+          </p>
+          <div class="mt-0.5 flex items-center gap-3 text-[0.6875rem] text-muted-foreground tabular-nums">
+            <span>{stats.posts} <span data-i18n="stats.posts">文章</span></span>
+            <span>{stats.categories} <span data-i18n="stats.categories">分类</span></span>
+            <span>{formattedWords} <span data-i18n="stats.words">字数</span></span>
+          </div>
+        </div>
+      </section>
+    )}
+
+    <div class="flex flex-col">
+      {posts.map((post, i) => (
+        <>
+          {i > 0 && <hr class="my-2 border-t border-border/70" />}
+          <article
+            lang="zh-CN"
+            class="group -mx-3 flex flex-col gap-3 rounded-xl px-3.5 py-5 transition-colors hover:bg-muted/45"
+          >
+            <div class="flex items-center gap-2 text-xs text-muted-foreground tabular-nums">
+              <a
+                href={archiveUrl('category', post.category)}
+                class="inline-flex h-5 items-center gap-1 rounded-4xl border border-transparent bg-secondary px-2 text-xs font-medium text-secondary-foreground transition-colors hover:bg-secondary/80"
+              >
+                <FolderIcon className="size-3" aria-hidden="true" />
+                <span>{post.category || '未分类'}</span>
+              </a>
+              <span class="inline-flex items-center gap-1">
+                <CalendarDaysIcon className="size-3.5" aria-hidden="true" />
+                <time datetime={post.published}>{post.published}</time>
+              </span>
+              <span class="inline-flex items-center gap-1">
+                <Clock3Icon className="size-3.5" aria-hidden="true" />
+                <span data-i18n="minutes" data-i18n-vars={JSON.stringify({ count: post.minutes })}>
+                  {post.minutes} 分钟
+                </span>
+              </span>
+            </div>
+
+            <h2 class="text-[clamp(1.25rem,1.1rem+0.35vw,1.5rem)] leading-snug font-semibold tracking-tight text-pretty">
+              <a
+                href={postUrl(post)}
+                class="decoration-1 underline-offset-5 transition-colors group-hover:text-primary hover:underline"
+              >
+                {post.title}
+              </a>
+            </h2>
+
+            {post.description && (
+              <p class="line-clamp-2 text-[0.96875rem] leading-7 text-foreground/78">
+                {post.description}
+              </p>
+            )}
+
+            {post.tags.length > 0 && (
+              <div class="flex flex-wrap gap-x-3.5 gap-y-1 text-xs text-muted-foreground">
+                {post.tags.map((tag) => (
+                  <a
+                    href={archiveUrl('tag', tag)}
+                    class="transition-colors hover:text-foreground hover:underline underline-offset-4"
+                  >
+                    #{tag}
+                  </a>
+                ))}
+              </div>
+            )}
+          </article>
+        </>
+      ))}
+    </div>
+
+    {posts.length === 0 && (
+      <div class="flex min-h-[40vh] items-center justify-center rounded-xl border border-dashed text-sm text-muted-foreground" data-i18n="noResults">
+        没有匹配的文章
+      </div>
+    )}
+
+    {totalPages > 1 && (
+      <nav
+        aria-label="文章分页"
+        data-i18n-aria="pages"
+        class="mt-10 flex items-center justify-center"
+      >
+        <ul class="flex items-center gap-1">
+          {page > 1 && (
+            <li>
+              <a
+                data-slot="pagination-link"
+                href={listUrl(page - 1)}
+                class="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <ChevronLeftIcon className="size-4" aria-hidden="true" />
+                <span data-i18n="prevPage">上一页</span>
+              </a>
+            </li>
+          )}
+          {Array.from({ length: totalPages }, (_, i) => {
+            const p = i + 1
+            const active = p === page
+            return (
+              <li>
+                <a
+                  data-slot="pagination-link"
+                  href={listUrl(p)}
+                  aria-current={active ? 'page' : undefined}
+                  class={cn(
+                    'inline-flex size-9 items-center justify-center rounded-lg text-sm font-medium tabular-nums transition-colors',
+                    active
+                      ? 'border bg-surface-selected text-surface-selected-foreground'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  {p}
+                </a>
+              </li>
+            )
+          })}
+          {page < totalPages && (
+            <li>
+              <a
+                data-slot="pagination-link"
+                href={listUrl(page + 1)}
+                class="inline-flex h-9 items-center gap-1 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <span data-i18n="nextPage">下一页</span>
+                <ChevronRightIcon className="size-4" aria-hidden="true" />
+              </a>
+            </li>
+          )}
+        </ul>
+      </nav>
+    )}
+  </div>
+</BaseLayout>
