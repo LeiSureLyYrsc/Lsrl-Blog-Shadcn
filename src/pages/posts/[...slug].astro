@@ -42,10 +42,13 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3)
   type="article"
   jsonLd={articleSchema(post)}
 >
-  <article
-    lang="zh-CN"
-    class="relative mx-auto flex max-w-[min(100%,46rem)] flex-col gap-6 xl:max-w-[min(46rem,100%-26rem)]"
+  <div
+    class={cn(
+      'min-w-0',
+      toc.length > 0 && 'grid gap-8 xl:grid-cols-[minmax(0,1fr)_13rem] xl:gap-10',
+    )}
   >
+    <article lang="zh-CN" class="flex min-w-0 flex-col gap-6">
     <nav aria-label="Breadcrumb" class="flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground">
       <a href="/" class="shrink-0 transition-colors hover:text-foreground" data-i18n="home">首页</a>
       <ChevronRightIcon className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
@@ -117,63 +120,34 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3)
     <hr class="border-t border-border" />
 
     {toc.length > 0 && (
-      <>
-        <aside class="absolute top-0 left-full hidden h-full w-56 pl-9 xl:block">
-          <div class="sticky top-20 flex flex-col gap-2.5">
-            <div class="flex items-center gap-1.5 text-sm font-semibold">
-              <ListTreeIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-              <span data-i18n="toc">本文目录</span>
-            </div>
-            <nav
-              data-toc-nav
-              aria-label="本文目录"
-              data-i18n-aria="toc"
-              class="flex max-h-[70vh] flex-col overflow-y-auto border-l text-[0.8125rem]"
+      <details class="group/toc rounded-xl border bg-card/55 px-4 py-3 xl:hidden">
+        <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-medium select-none">
+          <ListTreeIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+          <span data-i18n="toc">本文目录</span>
+          <ChevronRightIcon
+            className="ml-auto size-4 text-muted-foreground transition-transform duration-200 group-open/toc:rotate-90"
+            aria-hidden="true"
+          />
+        </summary>
+        <nav
+          data-toc-nav
+          aria-label="本文目录"
+          data-i18n-aria="toc"
+          class="mt-2.5 flex max-h-64 flex-col overflow-y-auto border-l text-sm"
+        >
+          {toc.map((item) => (
+            <a
+              href={`#${item.slug}`}
+              class={cn(
+                'app-toc-link rounded-r-md py-1.5 pr-2.5 text-muted-foreground hover:text-foreground',
+                item.depth > 2 ? 'pl-6' : 'pl-3',
+              )}
             >
-              {toc.map((item) => (
-                <a
-                  href={`#${item.slug}`}
-                  class={cn(
-                    'app-toc-link rounded-r-md py-1.5 pr-2.5 text-muted-foreground hover:text-foreground',
-                    item.depth > 2 ? 'pl-6' : 'pl-3',
-                  )}
-                >
-                  {item.text}
-                </a>
-              ))}
-            </nav>
-          </div>
-        </aside>
-
-        <details class="group/toc rounded-xl border bg-card/55 px-4 py-3 xl:hidden">
-          <summary class="flex cursor-pointer list-none items-center gap-2 text-sm font-medium select-none">
-            <ListTreeIcon className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span data-i18n="toc">本文目录</span>
-            <ChevronRightIcon
-              className="ml-auto size-4 text-muted-foreground transition-transform duration-200 group-open/toc:rotate-90"
-              aria-hidden="true"
-            />
-          </summary>
-          <nav
-            data-toc-nav
-            aria-label="本文目录"
-            data-i18n-aria="toc"
-            class="mt-2.5 flex max-h-64 flex-col overflow-y-auto border-l text-sm"
-          >
-            {toc.map((item) => (
-              <a
-                href={`#${item.slug}`}
-                class={cn(
-                  'app-toc-link rounded-r-md py-1.5 pr-2.5 text-muted-foreground hover:text-foreground',
-                  item.depth > 2 ? 'pl-6' : 'pl-3',
-                )}
-              >
-                {item.text}
-              </a>
-            ))}
-          </nav>
-        </details>
-      </>
+              {item.text}
+            </a>
+          ))}
+        </nav>
+      </details>
     )}
 
     <div class="app-prose">
@@ -232,7 +206,37 @@ const toc = headings.filter((h) => h.depth === 2 || h.depth === 3)
         )}
       </nav>
     )}
-  </article>
+    </article>
+
+    {toc.length > 0 && (
+      <aside class="hidden min-w-0 xl:block">
+        <div class="sticky top-20 flex flex-col gap-2.5">
+          <div class="flex items-center gap-1.5 text-sm font-semibold">
+            <ListTreeIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span data-i18n="toc">本文目录</span>
+          </div>
+          <nav
+            data-toc-nav
+            aria-label="本文目录"
+            data-i18n-aria="toc"
+            class="flex max-h-[70vh] flex-col overflow-y-auto border-l text-[0.8125rem]"
+          >
+            {toc.map((item) => (
+              <a
+                href={`#${item.slug}`}
+                class={cn(
+                  'app-toc-link rounded-r-md py-1.5 pr-2.5 text-muted-foreground hover:text-foreground',
+                  item.depth > 2 ? 'pl-6' : 'pl-3',
+                )}
+              >
+                {item.text}
+              </a>
+            ))}
+          </nav>
+        </div>
+      </aside>
+    )}
+  </div>
 
   <button
     type="button"

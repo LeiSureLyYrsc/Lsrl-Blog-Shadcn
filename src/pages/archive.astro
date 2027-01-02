@@ -10,7 +10,7 @@ const [posts, taxonomies] = await Promise.all([
 ])
 ---
 
-<BaseLayout title={`归档 - ${site.name}`} canonicalPath="/archive/" showSidebar>
+<BaseLayout title={`归档 - ${site.name}`} canonicalPath="/archive/">
   <ArchiveExplorer
     posts={posts}
     categories={taxonomies.categories}

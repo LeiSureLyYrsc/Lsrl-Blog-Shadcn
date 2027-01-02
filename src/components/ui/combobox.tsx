@@ -83,7 +83,7 @@ export function Combobox({
       </PopoverTrigger>
       <PopoverContent
         align="start"
-        className={cn('w-(--radix-popover-trigger-width) min-w-44 p-0', contentClassName)}
+        className={cn('w-(--radix-popover-trigger-width) min-w-44 rounded-xl p-0', contentClassName)}
       >
         <Command>
           {searchable && <CommandInput placeholder={searchPlaceholder} />}

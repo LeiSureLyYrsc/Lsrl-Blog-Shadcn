@@ -16,7 +16,6 @@ interface Props {
   image?: string
   type?: 'website' | 'article'
   noindex?: boolean
-  showSidebar?: boolean
   jsonLd?: Record<string, unknown>
 }
 
@@ -27,7 +26,6 @@ const {
   image = site.avatar,
   type = 'website',
   noindex = false,
-  showSidebar = false,
   jsonLd,
 } = Astro.props
 
@@ -67,8 +65,12 @@ const [allPosts, taxonomies, stats] = await Promise.all([
         root.classList.add(isDark ? 'dark' : 'light')
         root.style.colorScheme = isDark ? 'dark' : 'light'
 
-        var sidebarMatch = document.cookie.match(/(?:^|;\s*)sidebar_state=(true|false)/)
-        root.dataset.sidebar = sidebarMatch && sidebarMatch[1] === 'false' ? 'collapsed' : 'expanded'
+        try {
+          var savedLayout = localStorage.getItem('blog:layout-width')
+          root.dataset.layout = savedLayout === 'standard' ? 'standard' : 'wide'
+        } catch (e) {
+          root.dataset.layout = 'wide'
+        }
 
         try {
           var savedLocale = localStorage.getItem('blog:locale')
@@ -123,35 +125,21 @@ const [allPosts, taxonomies, stats] = await Promise.all([
         id="content"
         data-page-focus
         tabindex="-1"
-        class="app-shell min-w-0 flex-1 py-8 outline-none md:py-12"
+        class="app-shell min-w-0 flex-1 py-6 outline-none md:py-10"
       >
-        <div data-smooth-page-outer class="w-full">
-          <!-- Inner wrapper intentionally omits flex-1 so height always reflects natural content -->
-          <div data-smooth-page-inner class="w-full">
-            {showSidebar ? (
-              <div
-                data-blog-grid
-                class="grid gap-8 md:gap-10 lg:gap-14 xl:gap-16 motion-safe:transition-[grid-template-columns] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-              >
-                <aside class="hidden min-w-0 overflow-x-clip md:block">
-                  <BlogSidebar
-                    categories={taxonomies.categories}
-                    tags={taxonomies.tags}
-                    stats={stats}
-                    initialPath={Astro.url.pathname}
-                    client:load
-                    transition:persist="blog-sidebar"
-                  />
-                </aside>
-                <div data-page-stage class="app-page-enter min-w-0">
-                  <slot />
-                </div>
-              </div>
-            ) : (
-              <div data-page-stage class="app-page-enter min-w-0">
-                <slot />
-              </div>
-            )}
+        <div data-blog-grid class="grid gap-8 md:gap-10 lg:gap-12">
+          <aside class="hidden min-w-0 md:block">
+            <BlogSidebar
+              categories={taxonomies.categories}
+              tags={taxonomies.tags}
+              stats={stats}
+              initialPath={Astro.url.pathname}
+              client:load
+              transition:persist="blog-sidebar"
+            />
+          </aside>
+          <div data-page-stage class="app-page-enter min-w-0">
+            <slot />
           </div>
         </div>
       </main>

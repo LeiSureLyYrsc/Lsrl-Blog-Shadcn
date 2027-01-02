@@ -263,11 +263,19 @@ html.app-theme-transition *::after {
 
 @layer base {
   .app-shell {
-    width: min(1120px, 100% - clamp(36px, 8vw, 96px));
+    width: calc(100% - 2rem);
     margin-inline: auto;
   }
+  @media (min-width: 768px) {
+    .app-shell {
+      width: min(1840px, 100% - clamp(24px, 3vw, 48px));
+    }
+    html[data-layout="standard"] .app-shell {
+      width: min(1160px, 100% - clamp(36px, 8vw, 96px));
+    }
+  }
   a:focus-visible, summary:focus-visible {
-    @apply rounded-sm outline-2 outline-offset-4 outline-ring;
+    @apply rounded-md outline-2 outline-offset-4 outline-ring;
   }
   :target { scroll-margin-top: 6rem; }
   @media (pointer: coarse) {
@@ -432,7 +440,7 @@ html.app-theme-transition *::after {
 @keyframes app-page-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -508,10 +516,23 @@ html.app-theme-transition *::after {
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  .app-shell {
+    transition: width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
   .app-page-enter,
   .app-page-slide-from-right,
   .app-page-slide-from-left {
-    animation: app-page-enter 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    animation: app-page-enter 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .app-page-leave {
+    opacity: 0;
+    transform: translateY(4px);
+    transition:
+      opacity 140ms cubic-bezier(0.4, 0, 1, 1),
+      transform 140ms cubic-bezier(0.4, 0, 1, 1);
+    pointer-events: none;
   }
 
   @media (max-width: 767px) {
@@ -632,13 +653,15 @@ html.app-theme-transition *::after {
   background: color-mix(in oklch, currentColor 12%, transparent) !important;
 }
 
-/* Desktop sidebar rail grid synchronized with html[data-sidebar] */
+/* Persistent desktop left info sidebar grid */
 @media (min-width: 768px) {
   [data-blog-grid] {
     grid-template-columns: 15.5rem minmax(0, 1fr);
   }
-  html[data-sidebar="collapsed"] [data-blog-grid] {
-    grid-template-columns: 3.25rem minmax(0, 1fr);
+}
+@media (min-width: 1280px) {
+  [data-blog-grid] {
+    grid-template-columns: 16rem minmax(0, 1fr);
   }
 }
 

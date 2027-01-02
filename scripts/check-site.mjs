@@ -57,6 +57,10 @@ for (const url of urls) {
   assert.ok(html.includes('app-loading-bar'), `Missing loading bar on ${route}`)
   assert.ok(html.includes('app-page-enter'), `Missing page transition on ${route}`)
   assert.ok(html.includes('aria-keyshortcuts="Control+k Meta+k"'), `Missing command palette on ${route}`)
+  assert.ok(html.includes('data-blog-grid'), `Missing persistent sidebar grid on ${route}`)
+  assert.ok(html.includes('data-astro-transition-persist="blog-sidebar"'), `Missing persistent blog-sidebar island on ${route}`)
+  assert.match(html, /<header\b[\s\S]*?\/favicon\/Murasame-logo\.jpg[\s\S]*?<\/header>/, `Missing site favicon logo in header on ${route}`)
+  assert.ok(html.includes('data-layout-toggle'), `Missing desktop layout toggle on ${route}`)
   pages.set(route, html)
 }
 

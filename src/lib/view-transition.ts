@@ -8,11 +8,38 @@ interface ViewTransitionOptions {
   onFinished?: () => void
 }
 
-function prefersReducedMotion(): boolean {
+export const PAGE_LEAVE_DURATION_MS = 140
+let stageLeaveTimer: number | null = null
+
+export function prefersReducedMotion(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false
   }
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+export function transitionStageToTop(applyUpdate: () => void): void {
+  if (typeof document === 'undefined') return
+  if (stageLeaveTimer !== null) {
+    window.clearTimeout(stageLeaveTimer)
+    stageLeaveTimer = null
+  }
+  const stage = document.querySelector<HTMLElement>('[data-page-stage]')
+  if (!stage || prefersReducedMotion()) {
+    applyUpdate()
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    return
+  }
+
+  stage.classList.add('app-page-leave')
+  stageLeaveTimer = window.setTimeout(() => {
+    stageLeaveTimer = null
+    applyUpdate()
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+    stage.classList.remove('app-page-leave', 'app-page-enter')
+    void stage.offsetWidth
+    stage.classList.add('app-page-enter')
+  }, PAGE_LEAVE_DURATION_MS)
 }
 
 export function runViewTransition(
@@ -204,16 +231,35 @@ export function navigateClient(to: string, options?: { history?: 'push' | 'repla
     return
   }
 
-  // Same-path query update (e.g., archive filters): update history cleanly without swapping shell.
+  // Same exact route (no hash): smoothly scroll to top without reloading.
+  if (
+    target.pathname === window.location.pathname &&
+    target.search === window.location.search &&
+    !target.hash
+  ) {
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    })
+    return
+  }
+
+  // Same-path query update (e.g., archive filters): fade out, update URL/store, scroll top, fade in.
   if (
     target.pathname === window.location.pathname &&
     target.pathname.replace(/\/+$/, '') === '/archive'
   ) {
     if (target.search !== window.location.search || target.hash !== window.location.hash) {
       const method = options?.history === 'replace' ? 'replaceState' : 'pushState'
-      window.history[method](window.history.state, '', target.pathname + target.search + target.hash)
-      syncRouteFromLocation()
-      window.dispatchEvent(new CustomEvent('blog:route-change'))
+      transitionStageToTop(() => {
+        window.history[method](
+          window.history.state,
+          '',
+          target.pathname + target.search + target.hash,
+        )
+        syncRouteFromLocation()
+        window.dispatchEvent(new CustomEvent('blog:route-change'))
+      })
     }
     return
   }

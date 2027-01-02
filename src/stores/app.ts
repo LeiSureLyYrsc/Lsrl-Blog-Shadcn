@@ -4,6 +4,7 @@ import { zhCN, type TranslationDict, type TranslationKey } from '@/i18n/zh-CN'
 import type { Locale } from '@/types'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
+export type LayoutWidth = 'wide' | 'standard'
 
 export interface RouteState {
   pathname: string
@@ -13,8 +14,7 @@ export interface RouteState {
 
 const LOCALE_STORAGE_KEY = 'blog:locale'
 const THEME_STORAGE_KEY = 'theme'
-const SIDEBAR_COOKIE_NAME = 'sidebar_state'
-const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7
+const LAYOUT_WIDTH_STORAGE_KEY = 'blog:layout-width'
 
 const DICTIONARIES: Record<Locale, TranslationDict> = {
   'zh-CN': zhCN,
@@ -36,7 +36,7 @@ export function translateKey(
 
 export const $locale = atom<Locale>('zh-CN')
 export const $theme = atom<ThemeMode>('system')
-export const $sidebarOpen = atom<boolean>(true)
+export const $layoutWidth = atom<LayoutWidth>('wide')
 export const $mobileMenuOpen = atom<boolean>(false)
 export const $searchOpen = atom<boolean>(false)
 export const $route = atom<RouteState>({
@@ -126,20 +126,23 @@ export function setLocale(next: Locale): void {
   syncStaticI18n(next)
 }
 
-export function setSidebarOpen(open: boolean): void {
-  $sidebarOpen.set(open)
-  if (typeof document !== 'undefined') {
-    document.documentElement.dataset.sidebar = open ? 'expanded' : 'collapsed'
-    document.cookie = `${SIDEBAR_COOKIE_NAME}=${open}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}; SameSite=Lax`
-  }
+export function applyLayoutWidthToDom(width: LayoutWidth): void {
+  if (typeof document === 'undefined') return
+  document.documentElement.dataset.layout = width
 }
 
-export function toggleSidebar(): void {
-  if (typeof window !== 'undefined' && window.innerWidth < 768) {
-    $mobileMenuOpen.set(!$mobileMenuOpen.get())
-    return
+export function setLayoutWidth(next: LayoutWidth): void {
+  $layoutWidth.set(next)
+  try {
+    localStorage.setItem(LAYOUT_WIDTH_STORAGE_KEY, next)
+  } catch {
+    // Ignore restricted storage environments.
   }
-  setSidebarOpen(!$sidebarOpen.get())
+  applyLayoutWidthToDom(next)
+}
+
+export function toggleLayoutWidth(): void {
+  setLayoutWidth($layoutWidth.get() === 'wide' ? 'standard' : 'wide')
 }
 
 export function syncRouteFromLocation(): void {
@@ -207,14 +210,23 @@ export function hydratePersistedStores(): void {
       const next: Locale = event.newValue === 'en-US' ? 'en-US' : 'zh-CN'
       $locale.set(next)
       syncStaticI18n(next)
+    } else if (event.key === LAYOUT_WIDTH_STORAGE_KEY) {
+      const next: LayoutWidth = event.newValue === 'standard' ? 'standard' : 'wide'
+      $layoutWidth.set(next)
+      applyLayoutWidthToDom(next)
     }
   })
 
-  // 3. Hydrate sidebar cookie state
-  const match = document.cookie.match(/(?:^|;\s*)sidebar_state=(true|false)/)
-  const open = match ? match[1] === 'true' : true
-  $sidebarOpen.set(open)
-  document.documentElement.dataset.sidebar = open ? 'expanded' : 'collapsed'
+  // 3. Hydrate desktop layout width preference
+  try {
+    const savedLayout = localStorage.getItem(LAYOUT_WIDTH_STORAGE_KEY)
+    const width: LayoutWidth = savedLayout === 'standard' ? 'standard' : 'wide'
+    $layoutWidth.set(width)
+    applyLayoutWidthToDom(width)
+  } catch {
+    $layoutWidth.set('wide')
+    applyLayoutWidthToDom('wide')
+  }
 
   // 4. Sync initial route
   syncRouteFromLocation()

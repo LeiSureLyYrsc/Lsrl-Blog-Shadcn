@@ -1,5 +1,5 @@
 import { useStore } from '@nanostores/react'
-import { PanelLeftCloseIcon, PanelLeftOpenIcon, SquareTerminalIcon } from 'lucide-react'
+import { FoldHorizontalIcon, UnfoldHorizontalIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { LanguageToggle } from '@/components/language-toggle'
@@ -8,9 +8,9 @@ import { Search } from '@/components/layout/Search'
 import { APP_CONFIG as site, navItems } from '@/config'
 import { useHydrated } from '@/hooks/use-hydrated'
 import { useI18n } from '@/i18n'
-import { activeSection, isListPath } from '@/lib/blog-urls'
+import { activeSection } from '@/lib/blog-urls'
 import { cn } from '@/lib/utils'
-import { $route, $sidebarOpen, toggleSidebar } from '@/stores/app'
+import { $layoutWidth, $route, toggleLayoutWidth } from '@/stores/app'
 import type { Post } from '@/types'
 
 interface SiteHeaderProps {
@@ -22,47 +22,35 @@ export function SiteHeader({ posts, initialPath }: SiteHeaderProps) {
   const { t } = useI18n()
   const hydrated = useHydrated()
   const route = useStore($route)
-  const sidebarOpen = useStore($sidebarOpen)
-  const isSidebarOpen = hydrated ? sidebarOpen : true
+  const layoutWidth = useStore($layoutWidth)
+  const currentLayout = hydrated ? layoutWidth : 'wide'
+  const layoutLabel = t(currentLayout === 'wide' ? 'layout.wide' : 'layout.standard')
   const pathname = hydrated ? route.pathname : initialPath
   const active = activeSection(pathname)
-  const showSidebarToggle = isListPath(pathname)
 
   return (
     <header className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur-md transition-colors duration-200">
-      <div className="app-shell flex h-14 items-center gap-2.5 lg:gap-4">
-        {showSidebarToggle && (
-          <div className="hidden items-center gap-2 md:flex">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('dock.sidebar')}
-              title={t('dock.sidebar')}
-              aria-expanded={isSidebarOpen}
-              onClick={toggleSidebar}
-            >
-              {isSidebarOpen ? (
-                <PanelLeftCloseIcon data-icon="inline-start" />
-              ) : (
-                <PanelLeftOpenIcon data-icon="inline-start" />
-              )}
-            </Button>
-            <Separator orientation="vertical" className="h-5" />
-          </div>
-        )}
-
+      <div className="app-shell flex h-14 items-center gap-3 lg:gap-4">
         <a
           href="/"
-          className="flex min-w-0 items-center gap-2.5 text-base font-semibold tracking-tight"
+          className="flex shrink-0 items-center gap-2.5 text-base font-semibold tracking-tight"
         >
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-            <SquareTerminalIcon className="size-4" aria-hidden="true" />
-          </span>
+          <img
+            src={site.favicon}
+            alt=""
+            width={28}
+            height={28}
+            className="size-7 shrink-0 rounded-lg border object-cover"
+          />
           <span className="truncate">{site.name}</span>
         </a>
 
-        <nav aria-label={t('menu')} className="ml-2 hidden items-center gap-1 md:flex">
+        <Separator orientation="vertical" className="my-auto hidden h-5 md:block" />
+
+        <nav
+          aria-label={t('menu')}
+          className="hidden min-w-0 flex-1 items-center justify-center gap-1 md:flex"
+        >
           {navItems.map(({ labelKey: key, to }) => {
             const isActive = active === key
             return (
@@ -90,8 +78,27 @@ export function SiteHeader({ posts, initialPath }: SiteHeaderProps) {
           })}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <Separator orientation="vertical" className="my-auto hidden h-5 md:block" />
+
+        <div className="ml-auto flex shrink-0 items-center gap-1 md:ml-0">
           <Search posts={posts} />
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            data-layout-toggle=""
+            aria-label={t('layout.toggleAria', { label: layoutLabel })}
+            title={t('layout.toggleTitle', { label: layoutLabel })}
+            aria-pressed={currentLayout === 'wide'}
+            onClick={toggleLayoutWidth}
+            className="hidden md:inline-flex"
+          >
+            {currentLayout === 'wide' ? (
+              <FoldHorizontalIcon />
+            ) : (
+              <UnfoldHorizontalIcon />
+            )}
+          </Button>
           <div className="hidden md:block">
             <LanguageToggle />
           </div>

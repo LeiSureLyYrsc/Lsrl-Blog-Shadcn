@@ -136,7 +136,7 @@ export function ArchiveExplorer({ posts, categories, tags }: ArchiveExplorerProp
       />
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border bg-card/55 p-3">
-        <InputGroup className="w-full sm:w-56">
+        <InputGroup className="w-full sm:max-w-sm sm:min-w-52 sm:flex-1">
           <InputGroupAddon align="inline-start">
             <SearchIcon />
           </InputGroupAddon>
@@ -156,7 +156,8 @@ export function ArchiveExplorer({ posts, categories, tags }: ArchiveExplorerProp
           searchable={categoryOptions.length > 6}
           placeholder={t('archive.allCategories')}
           searchPlaceholder={t('common.searchOptions')}
-          className="w-full sm:w-40"
+          className="w-full sm:w-44"
+          contentClassName="min-w-52"
         />
 
         <Combobox
@@ -166,7 +167,8 @@ export function ArchiveExplorer({ posts, categories, tags }: ArchiveExplorerProp
           options={tagOptions}
           placeholder={t('archive.allTags')}
           searchPlaceholder={t('common.searchOptions')}
-          className="w-full sm:w-40"
+          className="w-full sm:w-44"
+          contentClassName="min-w-52"
         />
 
         {hasFilter && (

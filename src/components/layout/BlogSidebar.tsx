@@ -2,24 +2,13 @@ import { useState } from 'react'
 import { useStore } from '@nanostores/react'
 import {
   ChevronDownIcon,
-  FolderIcon,
   MailIcon,
   MessagesSquareIcon,
   RssIcon,
-  TagsIcon,
 } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { Separator } from '@/components/ui/separator'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import { SmoothHeightBox } from '@/components/layout/SmoothHeightBox'
@@ -28,8 +17,7 @@ import { useHydrated } from '@/hooks/use-hydrated'
 import { useI18n } from '@/i18n'
 import { archiveUrl } from '@/lib/blog-urls'
 import { cn } from '@/lib/utils'
-import { useTransitionNavigate } from '@/lib/view-transition'
-import { $route, $sidebarOpen } from '@/stores/app'
+import { $route } from '@/stores/app'
 
 interface BlogSidebarProps {
   categories: Array<[string, number]>
@@ -45,12 +33,9 @@ interface BlogSidebarProps {
 export function BlogSidebar({ categories, tags, stats, initialPath }: BlogSidebarProps) {
   const { t } = useI18n()
   const hydrated = useHydrated()
-  const open = useStore($sidebarOpen)
   const route = useStore($route)
-  const navigate = useTransitionNavigate()
   const [expanded, setExpanded] = useState(false)
 
-  const isOpen = hydrated ? open : true
   const pathname = hydrated ? route.pathname : initialPath
   const search = hydrated ? route.search : ''
   const params = new URLSearchParams(search)
@@ -63,101 +48,29 @@ export function BlogSidebar({ categories, tags, stats, initialPath }: BlogSideba
   const isTagActive = (name: string) =>
     pathname.replace(/\/+$/, '') === '/archive' && activeTag === name
 
-  if (!isOpen) {
-    return (
-      <TooltipProvider>
-        <div className="app-tab-enter sticky top-20 flex flex-col items-center gap-3">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <a href="/about/" className="block rounded-xl focus-visible:outline-2 focus-visible:outline-ring">
-                <Avatar className="size-9 rounded-xl">
-                  <AvatarImage src={site.avatar} alt={site.author} />
-                  <AvatarFallback>{site.author[0]}</AvatarFallback>
-                </Avatar>
-              </a>
-            </TooltipTrigger>
-            <TooltipContent side="right">{site.author}</TooltipContent>
-          </Tooltip>
-
-          <Separator className="w-6" />
-
-          {(['category', 'tag'] as const).map((kind) => {
-            const Icon = kind === 'category' ? FolderIcon : TagsIcon
-            const label = t(kind === 'category' ? 'category' : 'tags')
-            const entries = kind === 'category' ? categories : tags
-            return (
-              <DropdownMenu key={kind}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={label}
-                    title={label}
-                    className={cn(
-                      ((kind === 'category' && activeCategory !== null) ||
-                        (kind === 'tag' && activeTag !== null)) &&
-                        'bg-sidebar-active text-foreground',
-                    )}
-                  >
-                    <Icon data-icon="inline-start" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-44">
-                  <DropdownMenuLabel>{label}</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuGroup>
-                    {entries.map(([name, count]) => {
-                      const active =
-                        kind === 'category' ? isCategoryActive(name) : isTagActive(name)
-                      return (
-                        <DropdownMenuItem
-                          key={name || '__none'}
-                          className={cn(
-                            active &&
-                              'bg-surface-selected font-medium text-surface-selected-foreground',
-                          )}
-                          onSelect={() => navigate(archiveUrl(kind, name))}
-                        >
-                          <span className="truncate">{name || t('none')}</span>
-                          <span className="ml-auto text-xs text-muted-foreground tabular-nums">
-                            {count}
-                          </span>
-                        </DropdownMenuItem>
-                      )
-                    })}
-                  </DropdownMenuGroup>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            )
-          })}
-        </div>
-      </TooltipProvider>
-    )
-  }
-
   const formattedWords =
     stats.words >= 1000 ? `${(stats.words / 1000).toFixed(1)}k` : String(stats.words)
 
   return (
     <TooltipProvider>
-      <div className="app-tab-enter sticky top-20 flex w-full flex-col gap-5">
-        <section className="flex flex-col gap-3">
-          <a href="/about/" className="group flex w-fit items-center gap-3.5 md:flex-col md:items-start md:gap-3.5">
-            <Avatar className="size-16 rounded-2xl transition-transform duration-200 group-hover:scale-[1.03]">
+      <div className="sticky top-20 flex w-full flex-col gap-5">
+        <section className="flex flex-col items-center gap-3.5 text-center">
+          <a href="/about/" className="group flex flex-col items-center gap-3 text-center">
+            <Avatar className="size-20 rounded-2xl border transition-transform duration-200 group-hover:scale-[1.03]">
               <AvatarImage src={site.avatar} alt={site.author} />
               <AvatarFallback>{site.author[0]}</AvatarFallback>
             </Avatar>
-            <div className="flex flex-col gap-0.5">
+            <div className="flex flex-col items-center gap-0.5">
               <span className="text-xl font-semibold tracking-tight">{site.author}</span>
               <span className="text-xs text-muted-foreground">{site.subtitle}</span>
             </div>
           </a>
 
-          <p lang="zh-CN" className="text-sm leading-relaxed text-muted-foreground">
+          <p lang="zh-CN" className="text-center text-sm leading-relaxed text-muted-foreground">
             {site.bio}
           </p>
 
-          <div className="grid grid-cols-3 gap-2 rounded-xl border bg-card/60 px-3 py-2.5 text-center">
+          <div className="grid w-full grid-cols-3 gap-2 rounded-xl border bg-card/60 px-3 py-2.5 text-center">
             <div className="flex flex-col gap-0.5">
               <span className="text-sm font-semibold tabular-nums">{stats.posts}</span>
               <span className="text-[0.6875rem] text-muted-foreground">{t('stats.posts')}</span>
@@ -172,7 +85,7 @@ export function BlogSidebar({ categories, tags, stats, initialPath }: BlogSideba
             </div>
           </div>
 
-          <div className="-ml-1.5 flex gap-0.5">
+          <div className="flex w-full items-center justify-center gap-1">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button variant="ghost" size="icon-sm" asChild>
@@ -222,7 +135,7 @@ export function BlogSidebar({ categories, tags, stats, initialPath }: BlogSideba
 
         <section className="flex flex-col gap-2">
           <h2 className="text-sm font-semibold">{t('category')}</h2>
-          <div className="-mx-2 flex flex-col gap-0.5">
+          <div className="flex flex-col gap-1">
             {categories.map(([name, count]) => {
               const active = isCategoryActive(name)
               return (
@@ -230,12 +143,18 @@ export function BlogSidebar({ categories, tags, stats, initialPath }: BlogSideba
                   key={name || '__none'}
                   href={archiveUrl('category', name)}
                   className={cn(
-                    'flex items-center justify-between rounded-lg px-2.5 py-1.5 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                    active && 'bg-sidebar-active font-medium text-foreground',
+                    'group flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-accent/75 hover:text-foreground',
+                    active &&
+                      'bg-surface-selected font-medium text-surface-selected-foreground hover:bg-surface-selected hover:text-surface-selected-foreground',
                   )}
                 >
                   <span className="truncate">{name || t('none')}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  <span
+                    className={cn(
+                      'inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-full bg-muted/80 px-1.5 text-[0.6875rem] text-muted-foreground tabular-nums transition-colors group-hover:bg-background/70 group-hover:text-foreground',
+                      active && 'bg-background/80 text-foreground',
+                    )}
+                  >
                     {count}
                   </span>
                 </a>

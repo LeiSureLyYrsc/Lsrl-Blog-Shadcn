@@ -11,7 +11,6 @@ import {
   FolderIcon,
   LayoutGridIcon,
   RssIcon,
-  SquareTerminalIcon,
   TagsIcon,
   XIcon,
 } from 'lucide-react'
@@ -1021,9 +1020,13 @@ export function MobileBottomNav({ categories, tags, initialPath }: MobileBottomN
               )}
             />
             <SheetHeader className="flex flex-row items-center gap-2.5 px-4 pt-3 pb-2.5">
-              <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-xs">
-                <SquareTerminalIcon className="size-4" aria-hidden="true" />
-              </div>
+              <img
+                src={APP_CONFIG.favicon}
+                alt=""
+                width={32}
+                height={32}
+                className="size-8 shrink-0 rounded-lg border object-cover"
+              />
               <div className="flex min-w-0 flex-1 flex-col pr-8 text-left leading-tight">
                 <SheetTitle className="truncate text-sm font-semibold">
                   {APP_CONFIG.name}
@@ -1094,12 +1097,18 @@ export function MobileBottomNav({ categories, tags, initialPath }: MobileBottomN
                               href={to}
                               onClick={(e) => handleNavClick(e, to)}
                               className={cn(
-                                'flex h-10 items-center justify-between gap-2 rounded-md px-2.5 text-sm transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                                isActive && 'bg-sidebar-active font-medium text-foreground',
+                                'group flex h-10 items-center justify-between gap-2 rounded-xl px-3 text-sm text-muted-foreground transition-colors hover:bg-accent/75 hover:text-foreground',
+                                isActive &&
+                                  'bg-surface-selected font-medium text-surface-selected-foreground hover:bg-surface-selected hover:text-surface-selected-foreground',
                               )}
                             >
                               <span className="truncate">{name || t('none')}</span>
-                              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                              <span
+                                className={cn(
+                                  'inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-full bg-muted/80 px-1.5 text-[0.6875rem] text-muted-foreground tabular-nums transition-colors group-hover:bg-background/70 group-hover:text-foreground',
+                                  isActive && 'bg-background/80 text-foreground',
+                                )}
+                              >
                                 {count}
                               </span>
                             </a>

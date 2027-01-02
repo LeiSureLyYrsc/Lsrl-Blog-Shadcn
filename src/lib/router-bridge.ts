@@ -4,133 +4,31 @@ import { copyText } from '@/lib/clipboard'
 import { resolveDockIndex } from '@/lib/blog-urls'
 import { pageLoading } from '@/lib/page-loading'
 import {
+  navigateClient,
+  PAGE_LEAVE_DURATION_MS,
+  prefersReducedMotion,
+} from '@/lib/view-transition'
+import {
   $locale,
   $mobileMenuOpen,
   $searchOpen,
   hydratePersistedStores,
   syncRouteFromLocation,
   syncStaticI18n,
-  toggleSidebar,
   translateKey,
 } from '@/stores/app'
 
-const SHRINK_DURATION_MS = 340
-const SHRINK_THRESHOLD_PX = 8
-
-let prevHeight: number | null = null
-let prevWidth: number | null = null
-let prevScrollY = 0
 let prevDockIndex = -1
 let nextAnimation = 'app-page-enter'
 let isTraverseNavigation = false
-let shrinkRaf: number | null = null
-let scrollCancelled = false
 let tocCleanup: (() => void) | null = null
 let topBtnCleanup: (() => void) | null = null
-
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  )
-}
 
 function getDockPaths(): string[] {
   const isWide =
     typeof window !== 'undefined' &&
     window.matchMedia(`(min-width: ${APP_CONFIG.mobileNav.wideBreakpointPx}px)`).matches
   return dockItems(isWide).map((item) => item.to)
-}
-
-function stopHeightAnimation(): void {
-  if (shrinkRaf !== null) {
-    window.cancelAnimationFrame(shrinkRaf)
-    shrinkRaf = null
-  }
-  const outer = document.querySelector<HTMLElement>('[data-smooth-page-outer]')
-  if (outer) outer.style.minHeight = ''
-}
-
-function runSmoothPageHeight(targetUrl: string, isTraverse: boolean): void {
-  const outer = document.querySelector<HTMLElement>('[data-smooth-page-outer]')
-  const inner = document.querySelector<HTMLElement>('[data-smooth-page-inner]')
-  if (!outer || !inner) return
-
-  stopHeightAnimation()
-  const nextHeight = inner.offsetHeight
-  const nextWidth = inner.offsetWidth
-
-  const target = new URL(targetUrl, window.location.origin)
-
-  // Browser back/forward restoration and heading anchors always take precedence over scroll easing.
-  if (isTraverse || target.hash) {
-    prevHeight = nextHeight
-    prevWidth = nextWidth
-    if (!isTraverse && target.hash) {
-      try {
-        const id = decodeURIComponent(target.hash.slice(1))
-        document.getElementById(id)?.scrollIntoView({ behavior: 'instant' })
-      } catch {
-        // Ignore malformed fragments.
-      }
-    }
-    return
-  }
-
-  const startHeight = prevHeight
-  const startWidth = prevWidth
-  const startScrollY = prevScrollY
-  prevHeight = nextHeight
-  prevWidth = nextWidth
-  prevScrollY = 0
-
-  if (
-    startHeight === null ||
-    startWidth === null ||
-    Math.abs(nextWidth - startWidth) > 1 ||
-    prefersReducedMotion()
-  ) {
-    return
-  }
-
-  if (nextHeight < startHeight - SHRINK_THRESHOLD_PX) {
-    scrollCancelled = false
-    outer.style.minHeight = `${startHeight}px`
-    if (startScrollY > 0) {
-      window.scrollTo({ top: startScrollY, behavior: 'instant' })
-    }
-    const startTime = performance.now()
-
-    const tick = (now: number) => {
-      const progress = Math.min(1, (now - startTime) / SHRINK_DURATION_MS)
-      const eased = 1 - Math.pow(1 - progress, 3)
-      const currentHeight = startHeight + (nextHeight - startHeight) * eased
-      outer.style.minHeight = `${currentHeight}px`
-
-      if (startScrollY > 0 && !scrollCancelled) {
-        window.scrollTo({
-          top: startScrollY * (1 - eased),
-          behavior: 'instant',
-        })
-      }
-
-      if (progress < 1) {
-        shrinkRaf = window.requestAnimationFrame(tick)
-      } else {
-        shrinkRaf = null
-        outer.style.minHeight = ''
-      }
-    }
-
-    shrinkRaf = window.requestAnimationFrame(tick)
-    return
-  }
-
-  if (startScrollY > 0) {
-    window.scrollTo({ top: startScrollY, behavior: 'instant' })
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-  }
 }
 
 function initTocSpy(): void {
@@ -193,6 +91,61 @@ function initBackToTop(): void {
   }
 }
 
+function handleSameRouteClick(event: MouseEvent): void {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
+  ) {
+    return
+  }
+
+  const targetEl = event.target instanceof Element ? event.target : null
+  const anchor = targetEl?.closest<HTMLAnchorElement>('a[href]')
+  if (
+    !anchor ||
+    anchor.hasAttribute('download') ||
+    anchor.hasAttribute('data-astro-reload') ||
+    (anchor.target && anchor.target !== '_self')
+  ) {
+    return
+  }
+
+  let url: URL
+  try {
+    url = new URL(anchor.href, window.location.href)
+  } catch {
+    return
+  }
+  if (url.origin !== window.location.origin) return
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') return
+
+  if (
+    url.pathname === window.location.pathname &&
+    url.search === window.location.search &&
+    !url.hash
+  ) {
+    event.preventDefault()
+    window.scrollTo({
+      top: 0,
+      behavior: prefersReducedMotion() ? 'instant' : 'smooth',
+    })
+    return
+  }
+
+  if (
+    url.pathname === window.location.pathname &&
+    url.pathname.replace(/\/+$/, '') === '/archive' &&
+    url.search !== window.location.search
+  ) {
+    event.preventDefault()
+    navigateClient(url.pathname + url.search + url.hash)
+  }
+}
+
 function handleDocumentClick(event: MouseEvent): void {
   const target = event.target instanceof Element ? event.target : null
   if (!target) return
@@ -226,15 +179,9 @@ function handleDocumentClick(event: MouseEvent): void {
 
 function handleKeydown(event: KeyboardEvent): void {
   if (!(event.metaKey || event.ctrlKey)) return
-  const key = event.key.toLowerCase()
-  if (key === 'k') {
+  if (event.key.toLowerCase() === 'k') {
     event.preventDefault()
     $searchOpen.set(!$searchOpen.get())
-  } else if (key === 'b') {
-    const tag = (event.target as HTMLElement | null)?.tagName
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
-    event.preventDefault()
-    toggleSidebar()
   }
 }
 
@@ -246,9 +193,8 @@ function bootRouterBridge(): void {
   if ((window as unknown as Record<string, boolean>).__lsrlBridgeMounted) return
   ;(window as unknown as Record<string, boolean>).__lsrlBridgeMounted = true
 
-  window.addEventListener('wheel', () => { scrollCancelled = true }, { passive: true })
-  window.addEventListener('touchstart', () => { scrollCancelled = true }, { passive: true })
   window.addEventListener('keydown', handleKeydown)
+  document.addEventListener('click', handleSameRouteClick, true)
   document.addEventListener('click', handleDocumentClick)
 
   window.addEventListener('popstate', () => {
@@ -261,15 +207,11 @@ function bootRouterBridge(): void {
     const ev = event as Event & {
       to: URL
       navigationType?: string
+      loader: () => Promise<void>
+      signal?: AbortSignal
     }
     pageLoading.start()
     $mobileMenuOpen.set(false)
-    // Capture scroll position before Astro's moveToLocation resets scrollY to 0.
-    prevScrollY = window.scrollY
-
-    const inner = document.querySelector<HTMLElement>('[data-smooth-page-inner]')
-    prevHeight = inner ? inner.offsetHeight : null
-    prevWidth = inner ? inner.offsetWidth : null
 
     const dockPaths = getDockPaths()
     prevDockIndex = resolveDockIndex(window.location.pathname, dockPaths)
@@ -285,6 +227,43 @@ function bootRouterBridge(): void {
     }
 
     isTraverseNavigation = ev.navigationType === 'traverse'
+
+    if (prefersReducedMotion() || ev.to.pathname.endsWith('.xml')) return
+
+    const originalLoader = ev.loader
+    ev.loader = async () => {
+      const stage = document.querySelector<HTMLElement>('[data-page-stage]')
+      let timerId: number | null = null
+      let onAbort: (() => void) | null = null
+
+      const leavePromise = new Promise<void>((resolve) => {
+        if (!stage) {
+          resolve()
+          return
+        }
+        stage.classList.add('app-page-leave')
+        onAbort = () => {
+          if (timerId !== null) window.clearTimeout(timerId)
+          stage.classList.remove('app-page-leave')
+          resolve()
+        }
+        ev.signal?.addEventListener('abort', onAbort, { once: true })
+        timerId = window.setTimeout(() => {
+          timerId = null
+          resolve()
+        }, PAGE_LEAVE_DURATION_MS)
+      })
+
+      try {
+        await Promise.all([originalLoader(), leavePromise])
+      } finally {
+        if (timerId !== null) window.clearTimeout(timerId)
+        if (onAbort && ev.signal) ev.signal.removeEventListener('abort', onAbort)
+        if (ev.signal?.aborted) {
+          stage?.classList.remove('app-page-leave')
+        }
+      }
+    }
   })
 
   document.addEventListener('astro:before-swap', (event) => {
@@ -292,14 +271,14 @@ function bootRouterBridge(): void {
     const oldRoot = document.documentElement
     const newRoot = ev.newDocument.documentElement
 
-    // Keep resolved theme, language, and sidebar rail state strictly in sync across swaps.
+    // Keep resolved theme, language, and desktop layout width strictly in sync across swaps.
     newRoot.classList.remove('app-theme-transition')
     newRoot.classList.toggle('dark', oldRoot.classList.contains('dark'))
     newRoot.classList.toggle('light', !oldRoot.classList.contains('dark'))
     newRoot.style.colorScheme = oldRoot.style.colorScheme
     newRoot.lang = $locale.get()
-    if (oldRoot.dataset.sidebar) {
-      newRoot.dataset.sidebar = oldRoot.dataset.sidebar
+    if (oldRoot.dataset.layout) {
+      newRoot.dataset.layout = oldRoot.dataset.layout
     }
 
     const oldMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]')
@@ -308,7 +287,12 @@ function bootRouterBridge(): void {
 
     const stage = ev.newDocument.querySelector<HTMLElement>('[data-page-stage]')
     if (stage) {
-      stage.classList.remove('app-page-enter', 'app-page-slide-from-right', 'app-page-slide-from-left')
+      stage.classList.remove(
+        'app-page-leave',
+        'app-page-enter',
+        'app-page-slide-from-right',
+        'app-page-slide-from-left',
+      )
       stage.classList.add(nextAnimation)
     }
   })
@@ -318,12 +302,26 @@ function bootRouterBridge(): void {
     syncStaticI18n($locale.get())
     const isTraverse = isTraverseNavigation
     isTraverseNavigation = false
-    runSmoothPageHeight(window.location.href, isTraverse)
+
+    if (!isTraverse) {
+      if (window.location.hash) {
+        try {
+          const id = decodeURIComponent(window.location.hash.slice(1))
+          document.getElementById(id)?.scrollIntoView({ behavior: 'instant' })
+        } catch {
+          // Ignore malformed fragments.
+        }
+      } else {
+        window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+      }
+    }
+
     initTocSpy()
     initBackToTop()
   })
 
   document.addEventListener('astro:page-load', () => {
+    document.querySelector<HTMLElement>('[data-page-stage]')?.classList.remove('app-page-leave')
     hydratePersistedStores()
     syncRouteFromLocation()
     syncStaticI18n($locale.get())

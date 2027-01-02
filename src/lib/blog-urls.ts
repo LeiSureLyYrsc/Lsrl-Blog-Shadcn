@@ -33,16 +33,6 @@ export function activeSection(path: string): NavKey | 'error' {
   return 'error'
 }
 
-export function isListPath(path: string): boolean {
-  let slug: string
-  try {
-    slug = decodeURI(path).replace(/^\/|\/$/g, '')
-  } catch {
-    return false
-  }
-  return slug === '' || /^[1-9]\d*$/.test(slug) || slug === 'archive'
-}
-
 export function articleSchema(post: Post) {
   return {
     '@context': 'https://schema.org',

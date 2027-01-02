@@ -24,7 +24,7 @@ const title = page === 1 ? site.name : `首页 ${page} - ${site.name}`
 const formattedWords = stats.words >= 1000 ? `${(stats.words / 1000).toFixed(1)}k` : String(stats.words)
 ---
 
-<BaseLayout title={title} canonicalPath={listUrl(page)} showSidebar>
+<BaseLayout title={title} canonicalPath={listUrl(page)}>
   <div class="min-w-0">
     <h1 class="sr-only" data-i18n="recent">最新文章</h1>
 
